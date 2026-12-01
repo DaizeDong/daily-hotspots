@@ -29,7 +29,6 @@ recovery records. Selected credential backup stays under the companion's A/B pol
 | `finalizations/finalization-*.json` and `delivery-claims/finalization-*.json` | Keep logical-run reservations while this run identity can be presented again. Completed and uncertain claims both block resends. These are separate namespaces for the outer finalizer and inner driver. |
 | `workspaces/<run-id>/` | Temporary collection and finalization files. Remove only after a completed claim and both exact replay files are preserved; uncertain, incomplete or conflicting workspaces remain recovery inputs. |
 | Logs and derived reports | Retain for active diagnosis; routine logs may be retired after 14 days when no unresolved run references them. No automatic log TTL is implied by this contract. |
-| `retired-source-residue/daily-hotspots-sie-runs/` | Temporary retired artifacts pending reviewed final deletion. They have no runtime consumer and must not enter routine archive publication. |
 
 ## Run identity and workspace recovery
 
