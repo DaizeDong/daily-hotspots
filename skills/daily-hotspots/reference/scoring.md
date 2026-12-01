@@ -160,7 +160,7 @@ one origin card the 1.0 multiplier it has not earned.
 **A budget supports demand and buyer identity.** It does not establish whether a small team
 can implement a solution within weeks. Keep this distinction when judging `track_fit`,
 `executability` and `feasibility`; one budget fact must not inflate all dimensions.
-See the [generated synthetic example](../../../docs/synthetic-award-example.md).
+See the [generated synthetic example](examples/synthetic-award-example.md).
 
 ### Crowdedness when the source names the competitor
 

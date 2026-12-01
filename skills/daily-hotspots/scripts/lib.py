@@ -231,7 +231,7 @@ DEFAULT_CONFIG = {
         # ---------------------------------------------------------------- demand: budget attached
         # USAspending.gov awards API, keyless POST. Budget evidence identifies
         # purchasing demand; it does not establish technical feasibility.
-        # Generated examples live in docs/synthetic-award-example.md.
+        # Generated examples live in reference/examples/synthetic-award-example.md.
         "usaspending": {
             "enabled": True,
             "weight": 0.9,

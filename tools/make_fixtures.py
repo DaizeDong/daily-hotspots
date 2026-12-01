@@ -14,8 +14,8 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Where each generated fixture belongs in the tree. The KEY is the basename, because that is what
 # data_boundary's check 2 looks for in the --out directory.
 TARGETS = {
-    "synthetic-collection-example.md": "docs/synthetic-collection-example.md",
-    "synthetic-award-example.md": "docs/synthetic-award-example.md",
+    "synthetic-collection-example.md": "skills/daily-hotspots/reference/examples/synthetic-collection-example.md",
+    "synthetic-award-example.md": "skills/daily-hotspots/reference/examples/synthetic-award-example.md",
     "trustpilot-request.json": "skills/daily-hotspots/reference/examples/trustpilot-request.json",
     "watchlist.with-sources.json":
         "skills/daily-hotspots/reference/examples/watchlist.with-sources.json",

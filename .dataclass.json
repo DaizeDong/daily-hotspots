@@ -19,9 +19,9 @@
   "fixture": [
     "skills/daily-hotspots/reference/examples/watchlist.with-sources.json",
     "roster.json.example",
-    "docs/synthetic-award-example.md",
+    "skills/daily-hotspots/reference/examples/synthetic-award-example.md",
     "skills/daily-hotspots/reference/examples/trustpilot-request.json",
-    "docs/synthetic-collection-example.md"
+    "skills/daily-hotspots/reference/examples/synthetic-collection-example.md"
   ],
   "_dependencies": "Runtime writes check destinations by path only: a separate companion worktree outside this source tree, with no subprocess and no visibility proof; PRIVATE publication is enforced at commit time by the fleet-guards hooks. The fleet_guards datadir resolver remains the discovery authority. A scoped consumer-root adapter handles its linked-worktree limitation; the shared-kit followup is recorded in private implementation evidence.",
   "_data_home": "DAILY_HOTSPOTS_CONFIG or DAILY_HOTSPOTS_DATA_DIR selects the companion through the installed fleet_guards resolver. Explicit archive and roster destinations must also sit, by path, in a separate companion worktree outside this source tree; PRIVATE publication is enforced at commit time by the fleet-guards hooks."

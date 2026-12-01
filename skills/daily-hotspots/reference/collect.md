@@ -183,7 +183,6 @@ push → archive → digest → watermark. A 1-origin candidate is NOT silently 
 
 ## §6, New-source recipes (source-coverage design)
 
-> Authoritative contract: `docs/superpowers/specs/2026-07-13-source-coverage-design.md` §6.
 > **Reuse-first, one definition per source, where market-intel already carries that source.** The X
 > access routes (market-intel `reference/domains/x-twitter.md`) and the CN feeds (量子位, market-intel
 > `reference/discovery-cn.md` §3) live ONCE, in market-intel's reference shards; this file only
@@ -479,7 +478,7 @@ NEW→RESURFACE logic. So a community rumor is neither lost nor allowed to pollu
   `https://api.usaspending.gov/api/v2/search/spending_by_award/` with the award filter shape and the
   fields you actually need.
 - **What it is for**: awards provide a named buyer, a budget and a description of purchased work.
-  The [generated award example](../../../docs/synthetic-award-example.md) illustrates the parser
+  The [generated award example](examples/synthetic-award-example.md) illustrates the parser
   contract using invented values. Actual research observations belong in the PRIVATE companion.
 - **Healthy response**: a recognized award list whose rows include the requested fields.
 - **Known failure mode**: a 200 with an empty `results` list, which means the filter shape drifted,
@@ -519,7 +518,7 @@ signals, pulls-log line, failure row or filtered count, so its yield remains unk
 
 **The payload shape.** Every key is optional and `run.py` reads only these five:
 
-See the [generated synthetic collection example](../../../docs/synthetic-collection-example.md)
+See the [generated synthetic collection example](examples/synthetic-collection-example.md)
 for a reproducible payload with raw vendor responses and normalized community envelopes.
 Build JSON community entries with `parse_v2ex(raw_v2ex).as_payload()` and
 `parse_rss(raw_rss).as_payload()` so parser errors survive serialization. The example is

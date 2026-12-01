@@ -545,7 +545,7 @@ def resolve_roster_path(explicit: str | None = None) -> Path:
             "daily-hotspots has no private companion config, so it has nowhere to put the KOL\n"
             "roster. This is the correct state for a freshly cloned public skill: it ships as an\n"
             "uninitialized tool. Initialize it, do not let it invent a home:\n"
-            "    python scripts/init_config.py --out <path>/daily-hotspots-config\n"
+            "    python skills/daily-hotspots/scripts/init_config.py --out <path>/daily-hotspots-config\n"
             "    set DAILY_HOTSPOTS_CONFIG to that directory (a private git repo)\n"
             "    or pass --roster explicitly for a one-off run\n"
             "Real-run output NEVER goes back into the tool repo, and it does not get filed at a\n"

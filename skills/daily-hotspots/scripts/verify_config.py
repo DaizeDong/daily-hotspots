@@ -16,9 +16,9 @@ PASS, FAIL = "PASS", "FAIL"
 
 ENV_VAR = "DAILY_HOTSPOTS_CONFIG"
 
-# Make the skill's lib importable (verify lives at <repo>/scripts/, lib at <repo>/skills/.../scripts/).
+# Make the skill's lib importable from this directory.
 _HERE = os.path.dirname(os.path.abspath(__file__))
-_LIB_DIR = os.path.join(os.path.dirname(_HERE), "skills", "daily-hotspots", "scripts")
+_LIB_DIR = _HERE
 if os.path.isdir(_LIB_DIR) and _LIB_DIR not in sys.path:
     sys.path.insert(0, _LIB_DIR)
 try:

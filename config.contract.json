@@ -28,14 +28,14 @@
       "roster.entries"
     ],
     "initializer": {
-      "path": "scripts/init_config.py",
+      "path": "skills/daily-hotspots/scripts/init_config.py",
       "args": [
         "--out",
         "{output}"
       ]
     },
     "doctor": {
-      "path": "scripts/verify_config.py",
+      "path": "skills/daily-hotspots/scripts/verify_config.py",
       "args": []
     }
   }
