@@ -6,6 +6,7 @@ A daily business-opportunity workflow for product builders. It collects source e
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Languages](https://img.shields.io/badge/Languages-EN%20%2F%20CN-blue?style=flat)](README_CN.md)
 [![Roadmap](https://img.shields.io/badge/Roadmap-v0.5.0-purple?style=flat)](ROADMAP.md)
+[![Built with skill-smith](https://img.shields.io/badge/Built%20with-skill--smith-blueviolet?style=flat)](https://github.com/DaizeDong/skill-smith)
 
 [English](README.md) | [中文版](README_CN.md)
 
@@ -181,6 +182,10 @@ filler. On a fully quiet day: "今日无合格机会".
 [DATA.md](DATA.md) defines write admission, the two supported archive layouts, retained replay
 files, workspace limits and compaction. [Scheduling](skills/daily-hotspots/reference/cron-setup.md)
 defines handoff and completion checks. A digest file alone does not prove delivery.
+
+## Acknowledgements and Citation
+
+Built with [skill-smith](https://github.com/DaizeDong/skill-smith) v0.2.0. The scaffold and conformance checks come from skill-smith (MIT); daily-hotspots keeps its own [LICENSE](LICENSE). To cite daily-hotspots, use [CITATION.cff](CITATION.cff) ("Cite this repository" on GitHub).
 
 ## Languages
 
