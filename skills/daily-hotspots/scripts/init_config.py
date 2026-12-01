@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Initialize synthetic configuration templates for daily-hotspots.
 
-Selection and required fields are defined in CONFIG.md and config.contract.json.
+Selection and required fields are defined in reference/companion.md and config.contract.json.
 Explicit CLI paths isolate environment selection. Runtime uses the same fleet_guards
 companion discovery; invalid selectors never fall through to another companion.
 """
@@ -55,10 +55,10 @@ Files MUST be UTF-8 without BOM.
 """
 
 # A safe minimal watchlist: a no-op that inherits every DEFAULT_CONFIG value. Edit to tune.
-# (An empty list would REPLACE a default list, so the skeleton sets no lists, see CONFIG.md.)
+# (An empty list would REPLACE a default list, so the skeleton sets no lists.)
 WATCHLIST = {"schema_version": 1}
 
-# Mode-B audit inventory skeleton (tools[] empty; populate per CONFIG.md).
+# Mode-B audit inventory skeleton (tools[] empty; see reference/companion.md).
 REGISTRY = {
     "schema_version": 1,
     "spec_version": SPEC_VERSION,
@@ -116,7 +116,7 @@ def main():
     write(os.path.join(out, "secrets", ".gitkeep"), "", a.force)
 
     print("\nNext:")
-    print("  1) Tune watchlist.json (full schema + example in CONFIG.md).")
+    print("  1) Tune watchlist.json (see reference/companion.md).")
     print("  2) Curate the empty roster at %s; add only accounts you have chosen to monitor." % roster_path)
     print("  3) Push egress = the Agent Center #hotspots relay (schedule-reminder); no dedicated bot / no secret here.")
     print("  4) export %s=%s   (or use the default path)" % (ENV_VAR, out))

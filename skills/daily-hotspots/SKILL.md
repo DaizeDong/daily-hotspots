@@ -100,7 +100,7 @@ python scripts/run.py --yield --write-review      # weekly self-evolve yield pas
 
 ## Config
 
-Use [CONFIG.md](../../CONFIG.md) for the authoritative selection order, schemas and setup.
+Load [companion](reference/companion.md) to set up, tune or switch the companion, or to recover a run.
 Shared Guards discovery checks `DAILY_HOTSPOTS_DATA_DIR`, then `DAILY_HOTSPOTS_CONFIG`, then the
 proven sibling companion; an explicit invalid selector fails. Runtime uses its existing `data/` child when present, otherwise the
 companion root. The roster and archive follow the same layout; there is no XDG fallback.
@@ -115,7 +115,7 @@ or unversioned destination. Initial runtime rosters are empty; generated example
 
 Use `$DAILY_HOTSPOTS_RUN_DIR` for raw responses, helper scripts, logs, candidates, readiness
 receipts and finalization snapshots. The wrapper selects a verified PRIVATE workspace before
-collection. [DATA.md](../../DATA.md#run-identity-and-workspace-recovery) owns exact paths,
+collection. [Companion](reference/companion.md#run-identity-and-workspace-recovery) owns exact paths,
 alternate run roots, candidate/result size limits, evidence promotion and compaction rules.
 
 Source-batch retries reuse the original run ID and successful pull receipts; the cursor advances

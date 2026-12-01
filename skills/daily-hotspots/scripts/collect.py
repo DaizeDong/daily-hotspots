@@ -1549,8 +1549,8 @@ def collect_new_source(lane: str, raw, run_id: str | None = None, now=None,
     into it, and the function never read it once: the string appeared exactly twice in the whole
     file, in the signature and at that call site. Removed 2026-08-29. The star floor the demand
     parsers apply is ``_DEMAND_MAX_STARS``, reachable as each parser's explicit ``max_stars``
-    argument; it is NOT a config knob, because no key for it exists in lib.DEFAULT_CONFIG, in
-    CONFIG.md, or in verify_config.py. If it should become one, add it in all of those places at
+    argument; it is NOT a config knob, because no key for it exists in lib.DEFAULT_CONFIG or in
+    verify_config.py. If it should become one, add it in all of those places at
     once, rather than restoring a parameter here that would be the only route to a setting nothing
     documents and nothing validates."""
     now = now or now_utc()

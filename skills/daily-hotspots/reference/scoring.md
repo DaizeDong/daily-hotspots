@@ -1,7 +1,7 @@
 # Step 2, Classification + scoring (reproducible rubric)
 
 This shard is the authoritative description of what `scripts/classify.py` and `scripts/score.py`
-actually compute. Knob names, types and defaults live once in [CONFIG.md](../../../CONFIG.md);
+actually compute. Knob defaults live once in `scripts/lib.py:DEFAULT_CONFIG` ([companion](companion.md));
 this file explains what each one does to a card.
 
 **Invariants, true under every tuning.** The LLM only ever proposes the five per-dimension scores;

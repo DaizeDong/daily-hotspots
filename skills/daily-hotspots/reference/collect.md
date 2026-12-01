@@ -318,7 +318,7 @@ community-pulse** section (Track 2, `digest.py`), labeled **单源未验证**, c
 (`community_pulse.max_per_day`), link + one-line why only, **no score / no deep-dive**. A pulse item is
 a WATCH entry: a second origin the next day auto-upgrades it to a card via the existing
 NEW→RESURFACE logic. So a community rumor is neither lost nor allowed to pollute the scored radar. The
-`community_pulse` config block (CONFIG.md) tunes which `origin_source`s are pulse-eligible.
+`community_pulse` block of `watchlist.json` tunes which `origin_source`s are pulse-eligible.
 
 ## Two existing-source fixes (audit)
 

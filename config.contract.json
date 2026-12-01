@@ -4,14 +4,12 @@
   "configuration": "settings",
   "rationale": "The skill consumes selected private configuration and needs domain-specific readiness validation.",
   "documentation": [
-    "CONFIG.md",
-    "DATA.md",
     "README.md",
-    "README_CN.md"
+    "skills/daily-hotspots/reference/companion.md"
   ],
   "settings": {
-    "schema_document": "CONFIG.md",
-    "discovery_document": "CONFIG.md",
+    "schema_document": "skills/daily-hotspots/reference/companion.md",
+    "discovery_document": "skills/daily-hotspots/reference/companion.md",
     "environment": "DAILY_HOTSPOTS_CONFIG",
     "aliases": [
       "DAILY_HOTSPOTS_DATA_DIR"
