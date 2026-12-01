@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deterministic two-axis classifier (Acceptance Gate T1).
+"""Deterministic two-axis classifier.
 
 Axis 1 = track (single, from the config enum), chosen by keyword hit count, ties broken by track
 WEIGHT and only then by config order: the key is (hits, weight, -order), as reference/scoring.md

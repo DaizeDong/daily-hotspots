@@ -11,7 +11,7 @@ that bites is recorded in `scoring.guardrail_notes` rather than applied silently
 
 ## Two-axis classification (frozen enums, anti-drift)
 
-`scripts/classify.py` is deterministic (T1): the same input always yields the same label. Never let
+`scripts/classify.py` is deterministic: the same input always yields the same label. Never let
 the model invent a category; the enum lives in `watchlist.json` and a new one needs a
 `schema_version` bump, which is what keeps cross-day ranking comparable.
 
@@ -35,7 +35,7 @@ keywords) with `track_matched: false`; it is never filed under whichever track s
 ## Five-dimension rubric, proposed at temperature 0
 
 You propose each dim 0 to 100 with a one-line `because` plus a bound evidence URL and ts, using the
-anchored samples below. `scripts/score.py` aggregates (T2); never hand-compute it.
+anchored samples below. `scripts/score.py` aggregates; never hand-compute it.
 
 | dim | meaning | anchors (put in the judge prompt) |
 |---|---|---|

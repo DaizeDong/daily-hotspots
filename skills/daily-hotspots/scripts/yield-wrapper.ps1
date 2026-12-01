@@ -1,5 +1,5 @@
 <#
-daily-hotspots WEEKLY signal-yield pass wrapper for the Windows Task Scheduler (spec §8/§9).
+daily-hotspots WEEKLY signal-yield pass wrapper for the Windows Task Scheduler.
 
 Closes the self-evolve loop: the daily radar writes the pulls-log DENOMINATOR (run.py --sources)
 and archives origin-tagged cards (the NUMERATOR); this weekly pass REPLAYS both to keep the X KOL

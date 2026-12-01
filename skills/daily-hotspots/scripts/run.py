@@ -62,7 +62,7 @@ import source_rotation as rotation
 
 
 # ============================================================================
-# Source collection (source-coverage design §6): the roster loop + community
+# Source collection: the roster loop + community
 # lanes that feed the pipeline ALONGSIDE the existing broad keyword search.
 #
 # run.py stays the deterministic core: the LIVE MCP fan-out (twitterapi
@@ -1139,7 +1139,7 @@ def process(candidates: list[dict], cfg: dict | None = None, ledger=None,
 
 
 def _run_sources(a) -> int:
-    """`--sources <file>`: the DENOMINATOR-writer entry point (spec §5.1/§6/§8), the piece that keeps
+    """`--sources <file>`: the DENOMINATOR-writer entry point, the piece that keeps
     the self-evolve yield engine from being inert.
 
     The SKILL's live MCP fan-out (twitterapi get_user_last_tweets over the roster + the community
@@ -1223,8 +1223,8 @@ def _run_sources(a) -> int:
 
 
 def _run_yield(a) -> int:
-    """`--yield`: the weekly signal-yield pass entry point the spec §8 names ("runnable as run.py
-    --yield or standalone"). Delegates to yield.py (imported by name, ``yield`` is a keyword) so the
+    """`--yield`: the weekly signal-yield pass entry point (also runnable as
+    yield.py standalone). Delegates to yield.py (imported by name, ``yield`` is a keyword) so the
     daily-radar CLI is the single documented surface for both the pipeline and its self-evolve loop."""
     Y = importlib.import_module("yield")
     yargs: list[str] = []
@@ -1264,14 +1264,14 @@ def main() -> int:
     ap.add_argument("--catch-up", action="store_true",
                     help="R5: backfill missed daily-digest items since the last watermark, then exit "
                          "(idempotent; for the cron/orchestration layer after an oversleep)")
-    # Source-coverage self-evolve wiring (spec §5.1/§6/§8): make the pulls-log DENOMINATOR writer and
+    # Source-coverage self-evolve wiring: make the pulls-log DENOMINATOR writer and
     # the weekly yield pass reachable from the daily-radar CLI (the wrapper/cron path), not just from
     # yield.py standalone, otherwise the engine is inert (audit HARDEN r4).
     ap.add_argument("--sources", default="",
                     help="write the pulls-log denominator + emit origin-tagged signals from raw "
-                         "roster/community MCP responses (JSON file, or '-' for stdin); spec §5.1/§6/§8")
+                         "roster/community MCP responses (JSON file, or '-' for stdin)")
     ap.add_argument("--yield", dest="do_yield", action="store_true",
-                    help="run the weekly signal-yield pass (spec §8/§9) instead of the candidate "
+                    help="run the weekly signal-yield pass instead of the candidate "
                          "pipeline (delegates to yield.py)")
     ap.add_argument("--apply", action="store_true",
                     help="(with --yield) apply the reversible auto-prune to roster.json")

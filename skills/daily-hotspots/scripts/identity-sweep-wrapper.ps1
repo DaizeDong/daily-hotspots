@@ -1,5 +1,5 @@
 ﻿<#
-daily-hotspots MONTHLY identity-sweep wrapper for the Windows Task Scheduler (spec §9 guardrail 4).
+daily-hotspots MONTHLY identity-sweep wrapper for the Windows Task Scheduler.
 
 The §9 drift/dead guardrail needs a get_user_info sweep over the rostered handles. identity_sweep.py
 is a pure REST caller (twitterapi.io, NO MCP, NO LLM) that produces the sweep and feeds it to

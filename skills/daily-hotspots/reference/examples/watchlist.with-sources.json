@@ -250,7 +250,7 @@
       "freshness",
       "community_heat"
     ],
-    "_note": "dual-track Track 2 (spec 7): single-origin community signals, link plus a one-line why, NO score, NO deep-dive; cross-day dedup reuses the ledger"
+    "_note": "dual-track Track 2: single-origin community signals, link plus a one-line why, NO score, NO deep-dive; cross-day dedup reuses the ledger"
   },
   "yield": {
     "window_days": 30,
@@ -261,7 +261,7 @@
     "pre_viral_faves_threshold": 500,
     "noisy_pull_min": 10,
     "noisy_yield_max": 0.1,
-    "_note": "signal-yield engine thresholds (spec 8/9); methodology constant, thresholds tunable; report-only until min_history_days of real history"
+    "_note": "signal-yield engine thresholds; methodology constant, thresholds tunable; report-only until min_history_days of real history"
   },
   "delegation": {
     "market-intel": {

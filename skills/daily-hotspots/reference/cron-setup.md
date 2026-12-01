@@ -60,7 +60,7 @@ Archive publication observes every `add`, `commit`, `pull --rebase --autostash` 
 code. It uses the verified upstream remote and branch. A failed rebase leaves the local commit
 for inspection and prevents the push.
 
-## Weekly self-evolve yield pass, `DailyHotspotsYield` (spec §8/§9)
+## Weekly self-evolve yield pass, `DailyHotspotsYield`
 
 The manifest **also declares a WEEKLY task** `DailyHotspotsYield` (Monday 08:37) →
 `scripts/yield-wrapper.ps1`. It is the self-evolve loop that keeps the X KOL roster honest, and

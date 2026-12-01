@@ -26,21 +26,21 @@ try:
 except Exception:
     lib = None
 try:
-    import roster  # type: ignore  # roster.validate_roster, the roster.json schema gate (spec 5.1)
+    import roster  # type: ignore  # roster.validate_roster, the roster.json schema gate
 except Exception:
     roster = None
 
 import private_storage
 
 
-# Sibling skills this design delegates to (spec sec 4). daily-hotspots is an orchestration product;
+# Sibling skills this design delegates to. daily-hotspots is an orchestration product;
 # a missing sibling must fail LOUD here, never silently degrade at run time. The deterministic
 # reachability probe is a junction/dir-existence check against the skills root (default
 # ~/.claude/skills; override with $DAILY_HOTSPOTS_SKILLS_DIR for tests / alt installs).
 DEPENDENCY_SKILLS = ("market-intel", "self-evolve", "schedule-reminder", "small-cap-deepdive")
 SKILLS_DIR_ENV = "DAILY_HOTSPOTS_SKILLS_DIR"
 
-# MCP servers the source-wiring layer needs (spec sec 1/6). Probed only with --check-mcp (a
+# MCP servers the source-wiring layer needs. Probed only with --check-mcp (a
 # subprocess to `claude mcp list`), OFF by default; the companion path check always runs.
 REQUIRED_MCPS = ("twitterapi", "brightdata")
 
@@ -61,7 +61,7 @@ def skills_root():
 
 
 def check_dependency_skills(skills_dir=None, required=DEPENDENCY_SKILLS):
-    """Junction-probe each sibling skill (spec sec 4). Returns ``[(name, ok, detail)]``, ok when the
+    """Junction-probe each sibling skill. Returns ``[(name, ok, detail)]``, ok when the
     skill directory is reachable under skills_dir. Pure filesystem, no network (deterministic)."""
     root = skills_dir or skills_root()
     out = []
@@ -106,7 +106,7 @@ def check_required_mcps(required=REQUIRED_MCPS, runner=None):
 
 
 def validate_yield_block(y):
-    """Range/type gate for the watchlist.json ``yield`` tuning block (design spec 8/9). Returns
+    """Range/type gate for the watchlist.json ``yield`` tuning block. Returns
     ``(ok, errors)``.
 
     The runtime loader (lib._clamp_guardrails) TIGHTENS the §9 anti-self-deception rails so a
@@ -175,7 +175,7 @@ def validate_yield_block(y):
 
 
 def validate_sources_block(sources, yield_block=None):
-    """Range/type gate for watchlist.json ``sources.twitterapi.min_faves_rostered`` (design spec 6/8/9).
+    """Range/type gate for watchlist.json ``sources.twitterapi.min_faves_rostered``.
     Returns ``(ok, errors)``.
 
     A rostered pull exists to catch a founder's post BELOW the keyword search's own ``min_faves:500``
@@ -210,7 +210,7 @@ def validate_sources_block(sources, yield_block=None):
 
 
 def validate_source_filters(sources):
-    """Type gate for the community-lane keep/drop whitelists (design spec 6). Returns ``(ok, errors)``.
+    """Type gate for the community-lane keep/drop whitelists. Returns ``(ok, errors)``.
 
     Each community source (linux.do / v2ex / cn-feeds) filters items by ``keep_nodes`` /
     ``keep_categories`` / ``drop_nodes`` / ``drop_categories``, which MUST be JSON arrays. A bare
@@ -295,23 +295,23 @@ def main():
             if isinstance(data, dict) and "schema_version" in data:
                 check("schema_version is int", isinstance(data.get("schema_version"), int),
                       "got %r" % data.get("schema_version"))
-            # §9 yield tuning block (spec 8/9): a loosening/malformed value is silently tightened by
+            # yield tuning block: a loosening/malformed value is silently tightened by
             # the runtime clamp, so surface it here or the user never learns their setting was ignored.
             yok, yerrs = validate_yield_block(data.get("yield") if isinstance(data, dict) else None)
-            check("yield block within §9 guardrails (spec 8/9)", yok, "; ".join(yerrs[:4]))
+            check("yield block within guardrails", yok, "; ".join(yerrs[:4]))
             # §6/§8/§9 collection-side rail: min_faves_rostered routes around the anti-mass-prune
             # clamp if left unbounded, surface a will-be-capped value the same way the yield block is.
             sok, serrs = validate_sources_block(
                 data.get("sources") if isinstance(data, dict) else None,
                 data.get("yield") if isinstance(data, dict) else None)
-            check("min_faves_rostered within anti-mass-prune cap (spec 6/8/9)", sok,
+            check("min_faves_rostered within anti-mass-prune cap", sok,
                   "; ".join(serrs[:4]))
             # §6 community-lane rail: keep/drop whitelists must be arrays. A bare-string typo
             # ("keep_nodes":"geek") is char-shredded at runtime unless coerced and silently blinds the
             # whole lane, surface the bad type here so READY never hides a dark V2EX/linux.do lane.
             sfok, sferrs = validate_source_filters(
                 data.get("sources") if isinstance(data, dict) else None)
-            check("community source keep/drop lists are arrays (spec 6)", sfok,
+            check("community source keep/drop lists are arrays", sfok,
                   "; ".join(sferrs[:4]))
         except Exception as e:
             check("watchlist.json valid JSON object", False, str(e))
@@ -358,7 +358,7 @@ def main():
                 leak.append(rel)
     check("self-contained (no hardcoded absolute paths)", not leak, "leaks in %s" % leak)
 
-    # roster.json, the X KOL roster data asset (spec 5.1). Absent => empty roster (the X
+    # roster.json, the X KOL roster data asset. Absent => empty roster (the X
     # open-discovery keyword search still runs), but a PRESENT roster must be schema-valid so a
     # malformed handle/tier never silently corrupts the account-pull loop or the yield engine.
     rj = None
@@ -378,19 +378,19 @@ def main():
                 rdata = json.load(f)
             if roster is not None:
                 rok, rerrs = roster.validate_roster(rdata)
-                check("roster.json schema valid (spec 5.1)", rok, "; ".join(rerrs[:4]))
+                check("roster.json schema valid", rok, "; ".join(rerrs[:4]))
             else:
                 check("roster.json valid JSON (roster.py not importable -> structural only)",
                       isinstance(rdata, (dict, list)), "type %s" % type(rdata).__name__)
         except Exception as e:
-            check("roster.json schema valid (spec 5.1)", False, str(e))
+            check("roster.json schema valid", False, str(e))
 
-    # dependency-skill reachability (spec 4): the sibling skills daily-hotspots delegates to must be
+    # dependency-skill reachability: the sibling skills daily-hotspots delegates to must be
     # junctioned + reachable, or the install silently degrades. A junction probe fails LOUD instead.
     for name, ok, detail in check_dependency_skills():
         check("dependency skill reachable: %s" % name, ok,
-              "not found at %s (junction it; see spec 4/12)" % detail)
-    # MCP reachability (spec 4): the source-wiring MCPs (twitterapi/brightdata) the whole design
+              "not found at %s (junction it; see the README)" % detail)
+    # MCP reachability: the source-wiring MCPs (twitterapi/brightdata) the whole design
     # depends on. The probe is a `claude mcp list` SUBPROCESS, so it stays opt-in behind --check-mcp
     # to keep source MCP probing opt-in. But §4 says "never silently degrade": when the probe
     # DOES run, a soft-SKIP (claude CLI absent -> ok=True) must not masquerade as a verified PASS (the
@@ -429,7 +429,7 @@ def main():
         print("  [SKIP] MCP reachability NOT verified this run (not requested): %s"
               % ", ".join(REQUIRED_MCPS))
         print("         source-wiring depends on them; re-run with --check-mcp to probe "
-              "`claude mcp list` (spec 4).")
+              "`claude mcp list`.")
     print("-" * 60)
     if n_fail:
         print("NOT READY: %d check(s) failed. Fix the above (or re-run init_config.py)." % n_fail)

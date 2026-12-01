@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""yield.py -- the self-evolve signal-yield engine (design spec sections 8 and 9).
+"""yield.py -- the self-evolve signal-yield engine.
 
 Replays the append-only archive (ZERO new state store, Approach A) to keep the X KOL roster and
 the community sources honest over time:
@@ -1363,7 +1363,7 @@ def yield_week_key(now=None) -> str:
 
 
 def register_yield_item(ledger, week: str | None = None, summary: str = "", now=None) -> dict:
-    """Idempotent weekly schedule-reminder item ``daily-hotspots:yield:<ISO-week>`` (spec §8/§4).
+    """Idempotent weekly schedule-reminder item ``daily-hotspots:yield:<ISO-week>``.
 
     Mirrors digest.register_digest_item's ``daily-hotspots:digest:<date>`` on the WEEKLY cadence: a
     base-ledger UPSERT keyed by ISO week, so the self-evolve pass leaves the same durable, dedup-safe
@@ -1389,7 +1389,7 @@ def main(argv: list | None = None) -> int:
     also writes archive/roster-review.md; ``--archive-dir`` / ``--roster`` override the config-dir
     probe (used by tests / dry runs so the live companion is never touched implicitly)."""
     import argparse
-    ap = argparse.ArgumentParser(description="daily-hotspots signal-yield engine (spec 8/9)")
+    ap = argparse.ArgumentParser(description="daily-hotspots signal-yield engine")
     ap.add_argument("--archive-dir", default=None)
     ap.add_argument("--roster", default=None)
     ap.add_argument("--apply", action="store_true", help="apply auto-prune to roster.json (reversible)")

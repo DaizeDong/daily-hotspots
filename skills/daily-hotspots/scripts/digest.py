@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Daily digest builder + idempotent registration (Acceptance Gate T5).
+"""Daily digest builder + idempotent registration.
 
 Aggregates the day's archivable cards into ONE human-readable markdown (the same artifact is both
 delivered to Discord and committed to archive/digests/YYYY/YYYY-MM-DD.md), with a coverage header
@@ -96,7 +96,7 @@ def catch_up_digests(ledger, last_run, now=None, cap: int = CATCHUP_CAP,
 
 
 # ============================================================================
-# Track 2, community pulse (source-coverage design §7). The dual-track SPLIT
+# Track 2, community pulse . The dual-track SPLIT
 # (which candidate becomes a scored card vs a single-origin pulse item) is the
 # pipeline's job; THIS is the renderer for the pulse lane: a separate lightweight
 # `## 社区脉搏` section, rendered AFTER the opportunity cards, that surfaces

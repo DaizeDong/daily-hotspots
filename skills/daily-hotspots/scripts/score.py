@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deterministic score AGGREGATION (Acceptance Gate T2).
+"""Deterministic score AGGREGATION.
 
 The five per-dimension scores (track_fit/timing/feasibility/competition/executability, each
 0-100) are PROPOSED upstream by the pinned, temperature-0 LLM judge with anchored 1/3/5 rubric

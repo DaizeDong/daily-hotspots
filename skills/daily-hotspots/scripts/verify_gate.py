@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deterministic verify gate (Acceptance Gate T9 schema + T6 low-quality filter).
+"""Deterministic verify gate (schema + low-quality filter).
 
 LLM proposes, this gate disposes, fail-closed, final veto. A card is BLOCKED (never pushed,
 never archived) unless EVERY required field is present and well-formed:

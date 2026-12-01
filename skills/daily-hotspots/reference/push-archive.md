@@ -5,13 +5,13 @@
 `scripts/verify_gate.py:validate_card` BLOCKS any card missing: track, 5 `score_breakdown` dims
 (each 0 to 100), `final_score` in [0,100], >=2 well-formed `evidence{url,source,ts}`,
 `independent_source_count` >= min, `why_now`, `action`. A blocked card is never pushed and never
-archived; it returns as an explicit gap, not a silent pass (T9).
+archived; it returns as an explicit gap, not a silent pass.
 
 `gate_batch` then buckets the survivors: `pushable` (over `min_score_to_push`, itself capped at
 `push.max_per_day`), `archivable` (over the card's own side floor: `min_score_to_archive` for
 supply, the higher `min_score_to_surface_demand` for demand), `digest_only` for the difference, and
 `empty_day` when nothing is archivable. Only items over their floor can be pushed or archived, so
-filler is mechanically impossible (T6).
+filler is mechanically impossible.
 
 `gate_batch` returns `below_floor`, one entry per card that passed schema validation and then missed
 its side's score floor, and `over_push_cap` for cards that qualified but did not fit the daily cap.

@@ -228,7 +228,7 @@ function Get-PipelineState {
     }
   }
 
-  # WEAK second signal: the pulls-log denominator (spec 5.1), one line per pulled source stamped
+  # WEAK second signal: the pulls-log denominator, one line per pulled source stamped
   # `run_id = daily-<date>` on EVERY run including one that archives nothing. It separates "began
   # and died" from "never began"; it cannot separate either from "finished".
   $files = @(Get-ChildItem -LiteralPath $arch -Filter 'pulls-*.jsonl' -File -ErrorAction SilentlyContinue)

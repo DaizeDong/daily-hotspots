@@ -179,9 +179,9 @@ Build the cross-source join **in-skill**:
 
 `run.py` then does: classify → canonical_key → **≥2-origin red line** → score → dedup → gate →
 push → archive → digest → watermark. A 1-origin candidate is NOT silently dropped, it surfaces in
-`result.below_sources` (explicit gap, T4).
+`result.below_sources` (explicit gap).
 
-## §6, New-source recipes (source-coverage design)
+## §6, New-source recipes
 
 > **Reuse-first, one definition per source, where market-intel already carries that source.** The X
 > access routes (market-intel `reference/domains/x-twitter.md`) and the CN feeds (量子位, market-intel
@@ -221,7 +221,7 @@ On the scheduled run the agent calls this with `--dry-run` only and leaves the p
 `<run dir>/sources.json`; the wrapper records it from outside the sandbox (`reference/cron-setup.md`).
 The emitted `signals` fold into the entity-normalization + cross-source merge below (they are just
 more origin-tagged evidence); the pulls-log write is the side effect that keeps the weekly
-`run.py --yield` pass (spec §8, `reference/roster-evolution.md`) honest.
+`run.py --yield` pass (`reference/roster-evolution.md`) honest.
 
 Three properties of that write worth knowing. It is **idempotent**: a re-run of the same `run_id`
 does not double-count a handle, and the report says how many lines were new, how many were duplicates
@@ -307,7 +307,7 @@ later retries and coverage reports. Disjoint complete key lists retain their sup
   **Cadence**: daily headline skim of the feed's newest items (discovery-cn.md's own monthly cadence
   governs full CN sweeps, the daily radar only skims the same feed).
 
-### Dual-track routing of these signals (spec §7)
+### Dual-track routing of these signals
 
 The community lanes above emit ordinary origin-tagged evidence, they fold into the same
 entity-normalization + `≥2-origin` gate as every other source, so a community item **corroborated by a

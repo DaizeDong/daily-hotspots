@@ -13,7 +13,7 @@ is a singleton item (`idempotency_key=daily-hotspots:watermark`, value in `ext`)
 
 - **Hard key** = `canonical_key` (entity set plus track), used directly as `idempotency_key`, so an
   exact same opportunity UPSERTs (same id, ext merged) and idempotency is built in.
-- **Soft match** (`dedup.match_existing`, pure, T3) for hard-key misses. Single-signal matching is
+- **Soft match** (`dedup.match_existing`, pure) for hard-key misses. Single-signal matching is
   forbidden in both directions: pure semantic overlap gives "same words, different event" false
   merges, pure string matching misses rewrites. The curated shared-entity set is the guard that
   blocks the false merge, and it is required by every rung except the near-identical one.

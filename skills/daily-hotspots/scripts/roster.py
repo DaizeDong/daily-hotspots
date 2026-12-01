@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """roster.py, the X (Twitter) KOL roster: load / validate / mutate + account-pull PLANNER.
 
-Per the source-coverage design (§5.1 schema, §6 pull recipe, §8 yield-engine mutations). The
+The
 roster (``roster.json`` in the daily-hotspots-config companion) is the ONE genuinely-new data
 asset the whole design turns on: a curated list of founder/KOL handles the collect loop pulls
 every run, so a founder's post surfaces by *identity* (pre-viral) instead of only by keyword luck
@@ -57,7 +57,7 @@ _OPTIONAL_STR_KEYS = ("topic_filter", "notes")
 # signal, so no engagement floor is imposed on a trusted handle).
 DEFAULT_MIN_FAVES_ROSTERED = 0
 
-# The open keyword-search faves floor (spec §1/§6: the template's ``min_faves:500``). A rostered pull
+# The open keyword-search faves floor (the template's ``min_faves:500``). A rostered pull
 # exists to catch a founder's post BELOW this floor (pre-viral); a min_faves_rostered set at or above
 # it adds zero pre-viral value and, left UNBOUNDED, routes around the §9 anti-mass-prune clamp, so it
 # is the guardrail CAP for min_faves_rostered (see _min_faves_rostered). A hardcoded rail (like

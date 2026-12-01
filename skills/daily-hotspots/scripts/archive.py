@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Append-only opportunity archive (Acceptance Gate T6 mechanical 宁缺毋滥).
+"""Append-only opportunity archive (mechanical 宁缺毋滥).
 
 Writes to the PRIVATE companion config repo's archive/, resolved by the one shared resolver
 (``fleet_guards.runtime``) or by an explicit --archive-dir. There is no default and no fallback: an

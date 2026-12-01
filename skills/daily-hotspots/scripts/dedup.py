@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cross-day dedup + evolution (Acceptance Gate T3/T5/T7) over the schedule-reminder base.
+"""Cross-day dedup + evolution over the schedule-reminder base.
 
 Two layers, cleanly split for testability:
 
