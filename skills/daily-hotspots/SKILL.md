@@ -1,6 +1,6 @@
 ---
 name: daily-hotspots
-description: "每日前沿商业机会雷达: 多源采集→分类评分→跨日去重→每日一条头条推送到 Discord+私有归档. Triggers: 每日热点, 前沿商业机会, daily opportunity, daily hotspots."
+description: "每日前沿商业机会雷达：每天一条经多源印证的排序头条推到 Discord，全文进私有归档。Triggers: 每日热点, 前沿商业机会, daily opportunity, daily hotspots."
 allowed-tools: Read, Glob, Grep, Bash, Agent, Skill, WebSearch, WebFetch
 ---
 
@@ -10,18 +10,31 @@ Resolve the canonical skill directory before running its `scripts/` commands, in
 installed alias or unrelated working directory. Reuse configured storage and source choices; ask
 once for missing inputs. Current-source effectiveness requires fresh source evidence.
 
-The model proposes opportunities and scores; `run.py` and `verify_gate.py` apply deterministic
-schema, evidence and score checks. This skill owns cadence, watchlist, cross-day state and
-delivery. Deep research uses `market-intel` or `small-cap-deepdive` under the caller-enforced
-delegation gates. See [PHILOSOPHY.md](../../PHILOSOPHY.md) for the rationale.
+## Why It Works This Way
 
-## When to use / when to stop
+- **The model proposes, deterministic code disposes.** Candidates, dimension scores and `why_now`
+  are uncertain judgments; classification, scoring, dedup and schema checks are pure Python, so
+  admission is reproducible. `run.py` and `verify_gate.py` reject invalid cards. A guardrail change
+  needs explicit review.
+- **Merge, then count origins.** Reprints of one report are one origin, so repeated coverage cannot
+  pass as corroboration. This can delay an early opportunity, which is why single-origin leads
+  appear only in the labeled, unverified community pulse.
+- **Own the seam, delegate the engine.** This skill owns cadence, watchlist, cross-day state and
+  delivery. Search, verification and synthesis for a selected opportunity go to `market-intel` or
+  `small-cap-deepdive` under delegation gates that the caller enforces; no code checks them.
+- **宁缺毋滥.** A completed collection with nothing qualifying reports 今日无合格机会. Failed or
+  unchecked sources stay visible in coverage and cannot establish a quiet day.
+- **State is durable and idempotent.** Cross-day identity lives in the `schedule-reminder` ledger;
+  source receipts and delivery claims make recovery depend on retained evidence. That does not make
+  a full same-day rerun safe.
+
+## When to Use and When to Stop
 
 - **Fire**: the daily scheduled run, or the user says 每日热点 / 前沿商业机会 / daily opportunity.
 - **Stop & route**: a one-shot research question on ONE topic → `market-intel` directly. Improving
   this skill → `self-evolve`. "Does a skill exist for X" → `market-intel` ready-skills.
 
-## Workflow (three-tier funnel; load one `reference/<shard>.md` per step)
+## Workflow (Three-Tier Funnel; Load One `reference/<shard>.md` per Step)
 
 1. **Tier-0 discovery (cheap, no skill calls)**, `reference/collect.md`.
    Parallel MCP fan-out (mcp-hn `search_stories by_date`, product-hunt, twitterapi `search_tweets`,
@@ -79,7 +92,7 @@ python scripts/run.py --sources sources.json      # write the pulls-log denomina
 python scripts/run.py --yield --write-review      # weekly self-evolve yield pass (report-only; add --apply to prune)
 ```
 
-## Hard rules (each maps to a guardrail; never violate)
+## Hard Rules (Each Maps to a Guardrail; Never Violate)
 
 1. **≥2 independent ORIGINs after merge** before scoring, count origins, not articles; merge wire
    reprints to one. Single-source/marketing-only is rejected.
@@ -111,7 +124,7 @@ unreadable watchlist fails. Writers require the PRIVATE companion and check each
 by path. Missing initialization raises `ArchiveDirNotInitialized`; do not substitute a public
 or unversioned destination. Initial runtime rosters are empty; generated examples are test-only.
 
-## Where a run's files go
+## Where a Run's Files Go
 
 Use `$DAILY_HOTSPOTS_RUN_DIR` for raw responses, helper scripts, logs, candidates, readiness
 receipts and finalization snapshots. The wrapper selects a verified PRIVATE workspace before
@@ -125,7 +138,7 @@ and lock ownership before recovery. A dry run writes neither source nor delivery
 Use [roster evolution](reference/roster-evolution.md) for partial batches and
 [scheduling](reference/cron-setup.md) for finalization and publication failures.
 
-## Progressive loading
+## Progressive Loading
 
 This `SKILL.md` is the only always-loaded file. Read `reference/<shard>.md` on demand, one per step.
 Never read the whole `reference/` directory at once. All heavy logic lives in `scripts/`.

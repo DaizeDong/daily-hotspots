@@ -1,6 +1,6 @@
 {
   "_comment": [
-    "Every path is TOOL, FIXTURE or DATA under Skill Repo Spec section 9.",
+    "Every path is TOOL, FIXTURE or DATA under fleet-guards docs/DATA_BOUNDARY.md.",
     "TOOL is public code, documentation and metrics about the tool itself.",
     "FIXTURE contains only synthetic examples produced by tools/make_fixtures.py.",
     "DATA is actual run output and research observations in a versioned PRIVATE companion.",
