@@ -43,7 +43,7 @@ SECRETS_README = """\
 
 Real secret values live here and are **gitignored** (see ../.gitignore). This is the default Mode B policy, not a prohibition on verified PRIVATE backup.
 Back them up out-of-band under Mode B. An explicitly selected Mode A may instead version them only in a verified PRIVATE repository and restore from that history. Restore on a new machine by copying the
-`*.env` files back into this directory, then re-running `scripts/verify_config.py`.
+`*.env` files back into this directory, then re-running `skills/daily-hotspots/scripts/verify_config.py`.
 
 Active storage mode: **B** (gitignored + out-of-band backup).
 daily-hotspots has **no net-new secret**: push egress is the shared Agent Center #hotspots relay
@@ -120,7 +120,7 @@ def main():
     print("  2) Curate the empty roster at %s; add only accounts you have chosen to monitor." % roster_path)
     print("  3) Push egress = the Agent Center #hotspots relay (schedule-reminder); no dedicated bot / no secret here.")
     print("  4) export %s=%s   (or use the default path)" % (ENV_VAR, out))
-    print("  5) python scripts/verify_config.py   # doctor: confirms the config is ready")
+    print("  5) python skills/daily-hotspots/scripts/verify_config.py   # doctor: confirms the config is ready")
     return 0
 
 

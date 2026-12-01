@@ -263,7 +263,7 @@ def main():
     if not cfg:
         print("  [%s] config located -> none found." % FAIL)
         print("       The skill still RUNS on built-in defaults (degrade-safe), but to tune it:")
-        print("       set %s=<dir> or run: python scripts/init_config.py" % ENV_VAR)
+        print("       set %s=<dir> or run: python skills/daily-hotspots/scripts/init_config.py" % ENV_VAR)
         return 1
     print("  resolved via %s -> %s" % (how, cfg))
     print("RESOLVED: " + cfg)
