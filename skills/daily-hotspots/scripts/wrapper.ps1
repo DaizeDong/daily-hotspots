@@ -587,7 +587,7 @@ try {
             "'$runpy' --sources <that file> --run-id '$script:runId' --dry-run. Always pass --dry-run: " +
             "durable writes belong to the parent, which records the denominator from that file after " +
             "you finish. Config: '$ConfigDir'; read the effective configuration with " +
-            "'$(Join-Path $PSScriptRoot 'config_cli.py')' show, never the raw files, which hold only overrides. " +
+            "'$script:py' -X utf8 '$(Join-Path $PSScriptRoot 'config_cli.py')' show, never the raw files, which hold only overrides. " +
             "Write all run files under '$script:runDir'; this is the temporary PRIVATE run workspace. Finish by writing candidates.json " +
             "there using the candidate schema accepted by run.py. Do not run run.py --in, write " +
             "the reminder ledger, send messages, publish, or commit: the parent runs the deterministic " +

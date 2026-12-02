@@ -117,7 +117,7 @@ Load [CONFIG.md](../../CONFIG.md) to set up, tune or switch the companion, and [
 to recover an interrupted run or compact a workspace. Every setting is defined once in
 `config.schema.json`; the companion's watchlist and roster documents hold only the
 owner's overrides. Read the effective configuration with
-`python scripts/config_cli.py show` (never the raw files), and check readiness with
+`python -X utf8 scripts/config_cli.py show` (never the raw files), and check readiness with
 `python scripts/verify_config.py`.
 
 Discovery is `--config-dir`, then `DAILY_HOTSPOTS_CONFIG`, then `DAILY_HOTSPOTS_DATA_DIR` ending in
