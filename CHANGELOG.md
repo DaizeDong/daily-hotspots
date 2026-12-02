@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.0.1] - 2026-12-02
+
+- The collector and SKILL.md read the effective configuration with `python -X utf8 scripts/config_cli.py show`, so non-ASCII defaults print on a GBK console.
+
 ## [2.0.0] - 2026-12-02
 
 - Every setting is defined once in `config.schema.json` (JSON Schema 2020-12) with its type, default, scope and description; CONFIG.md is generated from it.
