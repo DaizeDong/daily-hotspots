@@ -1,5 +1,10 @@
 # Changelog
 
+## [2.0.2] - 2026-12-02
+
+- The task-health artifacts in `automation/tasks.json` point at `${COMPANION_ROOT}/data/archive/...`, where migration 0001 moved the archive, so the digest, roster-review and completeness checks see fresh files again.
+- The yield engine's fallback thresholds come from the schema defaults instead of a second hard-coded copy.
+
 ## [2.0.1] - 2026-12-02
 
 - The collector and SKILL.md read the effective configuration with `python -X utf8 scripts/config_cli.py show`, so non-ASCII defaults print on a GBK console.
