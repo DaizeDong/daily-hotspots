@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.0.0] - 2026-12-02
+
+- Every setting is defined once in `config.schema.json` (JSON Schema 2020-12) with its type, default, scope and description; CONFIG.md is generated from it.
+- The vendored `skill_config.py` loader and `config_cli.py` (`where`, `init`, `set`, `unset`, `show`, `doctor`, `migrate`) replace `init_config.py` and `config.contract.json`.
+- The companion keeps only owner overrides in `config/watchlist.json` and `config/roster.json`; DATA moves under `data/`.
+- The rotation cursor, rotation receipts and the yield engine's reversible prunes live in `data/roster-state.json`; the owner roster is never written by a run.
+- Migration 0001 converts a pre-schema companion: run `config_cli.py migrate`, then `--apply --previous-release v1.0.1`, and commit in the companion.
+- The dead `schedule`, `push.channel`, `push.quiet*`, `delegation.market-intel.trigger` and `community_pulse.rank_by` keys are retired.
+- `verify_config.py` checks the companion through the loader; `profile.json` is renamed `.skill-profile.json`; README badges are generated.
+
 ## [1.0.1] - 2026-12-02
 
 ### Changed
