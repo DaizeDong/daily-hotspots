@@ -42,7 +42,7 @@ import sys
 from datetime import timedelta
 from pathlib import Path
 
-from lib import iso, load_config, now_utc, parse_ts
+from lib import iso, load_config, now_utc, parse_ts, schema_defaults
 from roster import entries_of, find_entry, load_roster, normalize_handle, save_roster, set_enabled
 from archive import resolve_archive_dir
 
@@ -52,25 +52,10 @@ from archive import resolve_archive_dir
 KIND_HANDLE = "handle"
 KIND_SOURCE = "source"
 
-# Fallback thresholds. The live tunable surface is config/watchlist.json's ``yield`` block (lib defaults
-# carry the same values); a user value deep-merges over these. Kept as a module constant only so a
-# call with an empty/partial config still has a defined floor -- the same pattern roster.py uses for
-# DEFAULT_MIN_FAVES_ROSTERED. Methodology is constant; every threshold here is overridable by config.
-DEFAULT_YIELD_CONFIG = {
-    "window_days": 30,             # rolling window for the yield ratio + propose-add frequency
-    "floor": 0,                    # max weekly contributions still counted as "below floor" (dead)
-    "prune_after_weeks": 2,        # consecutive fully-observed below-floor weeks that trigger prune
-    "min_history_days": 7,         # cold-start gate: report-only until this much real history
-    "propose_add_min_count": 2,    # min distinct-record frequency to propose a non-roster handle
-    "pre_viral_faves_threshold": 500,   # keyword-search faves floor a rostered pull catches under
-    "noisy_pull_min": 10,          # a high-pull handle this busy...
-    "noisy_yield_max": 0.1,        # ...but this low-yield gets a SUGGESTED topic_filter (propose)
-    # ABSOLUTE per-week coverage floor for "fully observed" (§8/§9). 0 = use only the RELATIVE bar
-    # (a week must be observed at least as well as this origin's own best week in the prune span,
-    # see required_observed_days). A positive value additionally demands that many distinct pulled
-    # DAYS in every prune-span week; 7 gives literal calendar-week coverage. Tunable UP only.
-    "min_observed_days_per_week": 0,
-}
+# Fallback thresholds: the config.schema.json defaults of watchlist/yield (the schema is their only
+# home and documents each one). A user value from the companion merges over these; the module constant
+# only gives a call with an empty or partial config a defined floor.
+DEFAULT_YIELD_CONFIG = dict(schema_defaults()["yield"])
 
 # A 7-day bucket is "fully observed" at 7 distinct pulled days. Used to REPORT how far short a prune
 # decision's weeks fell, even when the relative bar let the decision through.
