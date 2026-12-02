@@ -1,0 +1,30 @@
+{
+  "selected": {
+    "CONFIG.md": {
+      "why": "companion setup, tuning, switching and secrets need instructions beyond the contract",
+      "watch": [
+        "skills/daily-hotspots/scripts/lib.py",
+        "skills/daily-hotspots/scripts/init_config.py",
+        "skills/daily-hotspots/scripts/verify_config.py",
+        "skills/daily-hotspots/scripts/roster.py"
+      ]
+    },
+    "DATA.md": {
+      "why": "users recover interrupted runs, compact workspaces and review companion storage",
+      "watch": [
+        "skills/daily-hotspots/scripts/private_storage.py",
+        "skills/daily-hotspots/scripts/runstore.py",
+        "skills/daily-hotspots/scripts/finalize_handoff.py",
+        "skills/daily-hotspots/scripts/wrapper.ps1"
+      ]
+    },
+    "ROADMAP.md": {
+      "why": "committed public work"
+    },
+    "README_CN.md": {
+      "why": "Chinese-facing repo"
+    }
+  },
+  "pending": {},
+  "declined": {}
+}

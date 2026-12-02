@@ -7,6 +7,8 @@ private archive.
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Built with skill-smith](https://img.shields.io/badge/Built%20with-skill--smith-blueviolet?style=flat)](https://github.com/DaizeDong/skill-smith)
 
+[English](README.md) | [中文版](README_CN.md)
+
 ## What It Is
 
 daily-hotspots is a Claude Code skill that owns the daily cadence, the watchlist, cross-day
@@ -14,7 +16,7 @@ deduplication, scoring, delivery and the private archive. The model proposes can
 dimension scores; deterministic Python merges signals before counting independent origins, scores,
 deduplicates against earlier days and blocks malformed cards. A ranked card needs at least two
 independent origins; single-origin leads appear only in a labeled community pulse, and a quiet day
-says so instead of filling the slot. The rationale is in [SKILL.md](skills/daily-hotspots/SKILL.md);
+says so instead of filling the slot. The rationale is in [PHILOSOPHY.md](PHILOSOPHY.md);
 each step's rules are in its [reference](skills/daily-hotspots/reference/) file.
 
 Each day's message has two ranked columns: 🎯 需求机会 (unmet demand mined from complaints,
@@ -36,9 +38,9 @@ In Claude Code, say "跑一下 daily-hotspots", "今天有什么前沿商业机�
 The skill also needs:
 
 - **A PRIVATE companion repository** for configuration and every run output; without it, writers
-  fail. Create or clone it, then initialize and verify it as described in
-  [companion.md](skills/daily-hotspots/reference/companion.md). Its layout is
-  [storage.contract.json](storage.contract.json).
+  fail. Create or clone it, then initialize and verify it as described in [CONFIG.md](CONFIG.md).
+  Its layout is [storage.contract.json](storage.contract.json); writes and recovery are in
+  [DATA.md](DATA.md).
 - **The runtime resolver**: `pip install -e "$(git config --get fleet.guards)"`.
 - **Sibling skills**, installed from their own repositories and linked under your skills directory
   (default `~/.claude/skills`). The doctor checks they are reachable; it does not install them.
@@ -64,6 +66,14 @@ Scheduled operation is optional. The tasks are declared in
 - Outgoing headlines get a bounded structured PII scrub; source content is not redacted at ingest.
 - Recovery depends on retained receipts and delivery claims. A digest file alone does not prove
   delivery, and an uncertain delivery is never resent automatically.
+
+## Documentation
+
+- [PHILOSOPHY.md](PHILOSOPHY.md)
+- [CONFIG.md](CONFIG.md)
+- [DATA.md](DATA.md)
+- [ROADMAP.md](ROADMAP.md)
+- [README_CN.md](README_CN.md)
 
 ## Acknowledgements and Citation
 

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Deterministic Thompson-sampling track bandit, exploration-exploitation balance (R6).
+"""Deterministic Thompson-sampling track bandit, exploration-exploitation balance.
 
 ARCHITECTURE §8.3 gives each track a STATIC `weight`, pure exploitation: a high-weight track
 (ai-agents=1.3) always dominates the feed, an under-explored track that might be quietly producing
 good opportunities never gets a turn, and a track that was over-weighted but has gone cold keeps
 topping it. There is no exploration-exploitation balance and the preference never adapts to realized
-outcomes. ROADMAP R6 = a multi-armed bandit (Thompson sampling) over tracks: a Beta-Bernoulli
+outcomes. This module is a multi-armed bandit (Thompson sampling) over tracks: a Beta-Bernoulli
 posterior per track learned from reward (did opportunities in this track survive the gate / get
 pushed?), drawn each run to produce a BOUNDED exploration-adjusted track weight that feeds the
 existing `score_opportunity(track_weight=...)` seam (which already folds it in at HALF strength,

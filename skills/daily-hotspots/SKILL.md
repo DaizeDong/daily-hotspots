@@ -10,23 +10,23 @@ Resolve the canonical skill directory before running its `scripts/` commands, in
 installed alias or unrelated working directory. Reuse configured storage and source choices; ask
 once for missing inputs. Current-source effectiveness requires fresh source evidence.
 
-## Why It Works This Way
+## Principles
 
-- **The model proposes, deterministic code disposes.** Candidates, dimension scores and `why_now`
-  are uncertain judgments; classification, scoring, dedup and schema checks are pure Python, so
-  admission is reproducible. `run.py` and `verify_gate.py` reject invalid cards. A guardrail change
-  needs explicit review.
-- **Merge, then count origins.** Reprints of one report are one origin, so repeated coverage cannot
-  pass as corroboration. This can delay an early opportunity, which is why single-origin leads
-  appear only in the labeled, unverified community pulse.
-- **Own the seam, delegate the engine.** This skill owns cadence, watchlist, cross-day state and
-  delivery. Search, verification and synthesis for a selected opportunity go to `market-intel` or
-  `small-cap-deepdive` under delegation gates that the caller enforces; no code checks them.
-- **宁缺毋滥.** A completed collection with nothing qualifying reports 今日无合格机会. Failed or
-  unchecked sources stay visible in coverage and cannot establish a quiet day.
-- **State is durable and idempotent.** Cross-day identity lives in the `schedule-reminder` ledger;
-  source receipts and delivery claims make recovery depend on retained evidence. That does not make
-  a full same-day rerun safe.
+Each rule's reason and the alternative it rejects are in [PHILOSOPHY.md](../../PHILOSOPHY.md); edit
+both together.
+
+- **The model proposes, deterministic code disposes.** Never hand-compute a score or admit a card
+  outside `run.py` and `verify_gate.py`. A guardrail change needs explicit review.
+- **Merge, then count origins.** Count independent origins only after merging reprints; single-origin
+  leads go only to the labeled community pulse.
+- **Own the seam, delegate the engine.** Keep cadence, watchlist, cross-day state and delivery here;
+  send search, verification and synthesis for a selected opportunity to `market-intel` or
+  `small-cap-deepdive` under the delegation gates, which the caller enforces.
+- **宁缺毋滥.** Report 今日无合格机会 when nothing qualifies; keep failed or unchecked sources
+  visible in coverage, never as a quiet day.
+- **Guardrails only tighten.** A watchlist may raise a rail, never lower it below the shipped floor.
+- **State is durable and idempotent.** Use the `schedule-reminder` ledger, source receipts and
+  delivery claims for recovery; never treat a full same-day rerun as safe.
 
 ## When to Use and When to Stop
 
@@ -113,7 +113,8 @@ python scripts/run.py --yield --write-review      # weekly self-evolve yield pas
 
 ## Config
 
-Load [companion](reference/companion.md) to set up, tune or switch the companion, or to recover a run.
+Load [CONFIG.md](../../CONFIG.md) to set up, tune or switch the companion, and [DATA.md](../../DATA.md)
+to recover an interrupted run or compact a workspace.
 Shared Guards discovery checks `DAILY_HOTSPOTS_DATA_DIR`, then `DAILY_HOTSPOTS_CONFIG`, then the
 proven sibling companion; an explicit invalid selector fails. Runtime uses its existing `data/` child when present, otherwise the
 companion root. The roster and archive follow the same layout; there is no XDG fallback.
@@ -128,7 +129,7 @@ or unversioned destination. Initial runtime rosters are empty; generated example
 
 Use `$DAILY_HOTSPOTS_RUN_DIR` for raw responses, helper scripts, logs, candidates, readiness
 receipts and finalization snapshots. The wrapper selects a verified PRIVATE workspace before
-collection. [Companion](reference/companion.md#run-identity-and-workspace-recovery) owns exact paths,
+collection. [DATA.md](../../DATA.md#run-identity-and-workspace-recovery) owns exact paths,
 alternate run roots, candidate/result size limits, evidence promotion and compaction rules.
 
 Source-batch retries reuse the original run ID and successful pull receipts; the cursor advances
