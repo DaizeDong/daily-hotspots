@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.0.1] - 2026-12-02
+
+### Changed
+
+- Companion setup, tuning, switching and secrets are documented in `CONFIG.md`, and runtime writes,
+  run recovery, workspace compaction and storage review in `DATA.md`, both at the repository root;
+  `reference/companion.md` is gone and the skill loads these two files instead.
+- SKILL.md states each principle as a rule and links `PHILOSOPHY.md` for its reason and the
+  alternative it rejects.
+
+### Added
+
+- `PHILOSOPHY.md`, `ROADMAP.md` with the open work, and a Chinese card `README_CN.md`.
+
 ## [1.0.0] - 2026-12-01
 
 Changes since `1752eb3`; earlier history is in git.
