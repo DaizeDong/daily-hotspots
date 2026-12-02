@@ -28,406 +28,58 @@ except Exception:
 
 # --------------------------------------------------------------------------- config
 
-# The single tunable surface lives in the companion config repo (watchlist.json). Discovery
-# probe order mirrors market-intel's companion convention so daily-hotspots-config can reuse it.
+# config.schema.json at the repository root is the one home of every setting and its default
+# (CONFIG.md is generated from it). The vendored skill_config loader reads the owner's sparse
+# overrides from the PRIVATE companion (config/watchlist.json, config/roster.json), validates them,
+# fills the defaults and validates the result. This module adds only the guardrail clamp below.
 CONFIG_ENV = "DAILY_HOTSPOTS_CONFIG"
 
-DEFAULT_CONFIG = {
-    "schema_version": 1,
-    "tracks": [
-        {"id": "ai-agents", "label": "AI agents / dev tooling", "weight": 1.3,
-         "keywords": ["agent", "agents", "mcp", "llm", "rag", "vibe coding", "copilot",
-                      "fine-tune", "inference", "prompt", "vector", "embedding"], "enabled": True},
-        {"id": "dev-tools", "label": "Developer tools", "weight": 1.1,
-         "keywords": ["sdk", "cli", "framework", "devtool", "ci", "observability",
-                      "database", "api", "open source", "self-host"], "enabled": True},
-        {"id": "saas-niche", "label": "Vertical SaaS", "weight": 1.0,
-         "keywords": ["saas", "workflow", "automation", "crm", "billing", "compliance",
-                      "vertical", "b2b"], "enabled": True},
-        {"id": "fintech-crypto", "label": "Fintech / Crypto", "weight": 1.0,
-         "keywords": ["defi", "yield", "stablecoin", "onchain", "wallet", "payments",
-                      "fintech", "trading", "tokeniz"], "enabled": True},
-        {"id": "consumer-social", "label": "Consumer / social", "weight": 0.9,
-         "keywords": ["creator", "social", "consumer", "mobile app", "community",
-                      "marketplace"], "enabled": True},
-        {"id": "hardware-iot", "label": "Hardware / IoT", "weight": 0.9,
-         "keywords": ["hardware", "iot", "device", "robot", "sensor", "wearable",
-                      "edge"], "enabled": True},
-        # Explicit catch-all lane. A candidate that matches no track keyword used to be silently
-        # filed under whatever track happened to sit first in this list (tracks[0], ai-agents), which
-        # made "we could not classify this" indistinguishable from "this really is an AI-agents item".
-        # `unclassified` carries NO keywords (it can never win the keyword contest, so it never steals
-        # a real match) and weight 1.0 (neutral: an unclassified card is neither promoted nor buried).
-        # It exists so the pipeline has a truthful place to put an unmatched card. MUST stay LAST:
-        # classify.py's no-match fallback is tracks[0], and putting the catch-all first would file
-        # every unmatched candidate under it before the owning module opts in.
-        {"id": "unclassified", "label": "Unclassified", "weight": 1.0,
-         "keywords": [], "enabled": True},
-    ],
-    "focus_topics": ["open-source replacing paid API", "solo-founder-doable",
-                     "underpriced arbitrage"],
-    "exclude": ["crypto pump", "memecoin", "mlm", "nsfw", "giveaway airdrop"],
-    "machine_types": ["tool-saas", "marketplace", "media", "service", "hardware",
-                      "arbitrage", "oss-monetization"],
-    # ------------------------------------------------------------------ source rows (public default)
-    # PUBLIC DEFAULT source rows. The operator's live watchlist.json deep-merges OVER this block, so
-    # every value here is a public floor the private config may retune; nothing here is ever written
-    # into the private repo. The older lanes (hackernews, gdelt, twitterapi, linux.do, v2ex,
-    # cn-feeds, reddit, product-hunt, arxiv) keep their rows in that private watchlist and are not
-    # restated here. This block adds the six DEMAND sources probed live on 2026-08-27, plus one
-    # quarantine row for the fetcher that was found lying.
-    #
-    # HOW A ROW GETS PROBED, and why the keys look the way they do.
-    # scripts/sourcehealth.py owns the control queries. sourcehealth.specs_from_config walks the
-    # ENABLED rows below and, for each one, resolves a probe spec in this order:
-    #     row["health"] if present   ->  that block IS the spec, wholesale
-    #     else sourcehealth.DEFAULT_SPECS[<this row's key>]  ->  joined BY NAME
-    #     else {"kind": None}        ->  state "unknown", which is the honest answer
-    # So THE KEY OF EACH ROW BELOW IS THE JOIN KEY, byte for byte identical to the `name` in
-    # sourcehealth.DEFAULT_SPECS. Rename one side only and the source silently becomes "unknown",
-    # never "ok", which is the safe direction but still a bug: rename both.
-    # The control query itself is defined ONCE, in sourcehealth.CONTROLS, and is NOT copied here.
-    # Each row carries a `_control` POINTER that names the control and says in one line what it
-    # asserts, so a person reading this config knows what proves the source alive without having to
-    # keep a second machine-readable copy in sync. sourcehealth.py is authoritative; if `_control`
-    # and CONTROLS ever disagree, CONTROLS is right and `_control` is stale prose. A row that needs
-    # a DIFFERENT control declares a `health` block, which replaces the joined spec wholesale.
-    #
-    # The states those probes return, and why "ok" is hard to earn:
-    #     transport raised, or a non-2xx status              -> "down"
-    #     transport ok AND the control's assertions hold      -> "ok"
-    #     transport ok AND the payload is empty or contentless-> "fail_open_suspected"  (never "ok")
-    #     content returned but an assertion missed, or slow   -> "degraded"
-    #     no fetcher, no control, or a control that asserts
-    #       nothing at all                                    -> "unknown"  (never zeros)
-    #
-    # `_cost` says what one control probe plus one real pull costs. A probe nobody can afford to run
-    # daily is a probe that gets switched off and then forgotten, which is the failure this whole
-    # block exists to prevent.
-    "sources": {
-        # ---------------------------------------------------------------- demand: verbatim pain
-        # Trustpilot 1 and 2 star business unit pages, via the Firecrawl REST API v2 /v2/scrape.
-        # The ?stars=1&stars=2 filter is applied SERVER SIDE, so the fetched page IS the complaint
-        # stream; there is no client-side filter step that could be skipped or faked.
-        # Measured 2026-08-27: 35166 chars in 0.9s, 20 reviews, each with a permalink, same-day
-        # freshness. Densest measured source of verbatim pain carrying dollar figures and contract
-        # terms, which is why it is worth a credential.
-        # OFF by default. It is the only one of the six that needs a key, and a public default
-        # cannot assume the operator has a Firecrawl account. With no key the health probe reports
-        # "unknown", which is a different word from "ok" on purpose.
-        "trustpilot": {
-            "enabled": False,
-            "weight": 1.2,
-            "side": "demand",
-            "fetch": "firecrawl-v2-scrape",
-            "requires_credential": "FIRECRAWL_API_KEY",
-            "endpoint": "https://api.firecrawl.dev/v2/scrape",
-            "proxy": "stealth",
-            "url_template": "https://www.trustpilot.com/review/{domain}?stars=1&stars=2",
-            # A block page is not an empty result. Measured 2026-08-27: without proxy=stealth about
-            # half of the calls return a 153 to 170 byte body containing "Verifying your
-            # connection". Anything matching this signature is DOWN plus retry, never "this vendor
-            # has no complaints". sourcehealth.looks_interstitial catches it by shape.
-            "block_signature": {"contains": "Verifying your connection", "byte_range": [153, 170]},
-            "_control": "sourcehealth.CONTROLS['trustpilot_scrape']: scrape https://example.com "
-                        "through the SAME Firecrawl endpoint with the same proxy=stealth, and "
-                        "assert the body contains 'Example Domain'. It deliberately does not hit "
-                        "Trustpilot, because a 1 and 2 star page can legitimately be thin while "
-                        "example.com cannot. An empty body means the fetcher is lying.",
-            "_cost": "one Firecrawl scrape credit per business unit per run, plus one credit per "
-                     "control probe. Budget the probe: it is cheaper than a silent outage.",
-        },
-        # Apple App Store customer reviews RSS. Keyless plain HTTPS, no MCP in the path at all, so
-        # there is no MCP layer that can swallow an error and hand back an empty success.
-        # Measured 2026-08-27: 0.10s to 0.59s per page, exactly 50 reviews per page, 10 pages
-        # maximum, untruncated review bodies up to 1527 chars, same-day 1 and 2 star reviews.
-        # Cheapest source measured.
-        # THE CAP IS UPSTREAM, NOT A BUDGET WE CHOSE: page=11 returns HTTP 400. When a pull reaches
-        # page 10 the run must SAY the cap was reached rather than returning 500 reviews as if that
-        # were all that exists.
-        #
-        # SHIPPED OFF, 2026-08-29. The 50-reviews-per-page measurement above DID NOT REPRODUCE on
-        # independent re-probe, and the way it failed is the exact shape this whole round is about:
-        # GET .../page=1/id=504370616/sortby=mostrecent/json returned HTTP 200 in 0.51s with an
-        # 873 byte body and ZERO entries. The track id is not the problem: the search endpoint
-        # confirms 504370616 is Buildertrend. So the lane is alive at the transport layer and empty
-        # at the content layer, which is brightdata's failure mode wearing a different hostname, and
-        # a lane wired ON in that state would quietly contribute nothing while looking configured.
-        # sourcehealth's appstore_rss control asserts feed.entry is non-empty, so the day this comes
-        # back the probe says ok and this flag can be flipped with evidence rather than with hope.
-        # Do NOT re-enable on the strength of the 2026-08-27 numbers; re-probe first.
-        "appstore-rss": {
-            "enabled": False,
-            "weight": 1.1,
-            "side": "demand",
-            "fetch": "https",
-            "url_template": "https://itunes.apple.com/us/rss/customerreviews/page={page}/"
-                            "id={track_id}/sortby=mostrecent/json",
-            "lookup_template": "https://itunes.apple.com/search?term={name}&entity=software"
-                               "&country=us",
-            "max_pages": 10,
-            "reviews_per_page": 50,
-            "hard_cap_reason": "page=11 returns HTTP 400 (measured 2026-08-27). Report cap_reached "
-                               "when page 10 is consumed; never truncate silently.",
-            "_control": "sourcehealth.CONTROLS['appstore_rss']: page 1 of a known app id, "
-                        "asserting feed.entry holds at least one entry. A 200 carrying an empty "
-                        "entry list is the fail-open shape and must not read as ok.",
-            "_cost": "free, keyless, no account. One GET per page, ten pages maximum per app.",
-        },
-        # ---------------------------------------------------------------- demand: dated why_now
-        # SEC EDGAR full text search, keyless raw HTTP with a descriptive User-Agent.
-        # Measured 2026-08-27: HTTP 200 in 0.35s. It searches filing TEXT, so pain language such as
-        # "material weakness", "manual" or "labor shortage" is findable ACROSS companies instead of
-        # one ticker at a time, which is what makes it a demand source rather than a finance source.
-        # The User-Agent is REQUIRED by SEC and is read from the private config. Never hardcode a
-        # person's contact details here: a real address in an SEC User-Agent is exactly the leak
-        # this fleet has already had to rewrite git history to remove.
-        "sec-edgar-fts": {
-            "enabled": True,
-            "weight": 1.0,
-            "side": "demand",
-            "fetch": "https",
-            "url_template": "https://efts.sec.gov/LATEST/search-index?q={phrase}&forms={forms}",
-            "default_forms": "8-K",
-            "user_agent_required": True,
-            # SEC rejects a User-Agent that is not "Name contact-address"; measured 2026-08-29,
-            # a descriptive-but-contactless UA and a browser UA both got HTTP 403, while
-            # "DailyHotspots Research research@example.com" got 200 with 60095 bytes. The real
-            # address is supplied at run time from PRIVATE config or the environment and is NEVER
-            # written here: a contact address baked into a public repo is the leak this fleet has
-            # already had to rewrite git history to remove, and it entered through an SEC UA.
-            # This lives in the dict rather than in a comment above it so that a reader of the
-            # config, human or program, can see the rule without reading the source file.
-            "user_agent_source": "private config DAILY_HOTSPOTS_SEC_UA, else env SEC_USER_AGENT",
-            "user_agent_example": "Example Research research@example.com",
-            "pain_phrases": ["material weakness", "manual", "labor shortage"],
-            "_control": "sourcehealth.CONTROLS['sec_fts']: q=\"material weakness\" against 8-K, "
-                        "asserting hits.hits holds at least one hit. That phrase is always present "
-                        "in the 8-K corpus, so an empty hit list indicts the endpoint, not the "
-                        "corpus.",
-            "_cost": "free, keyless. One GET per phrase. SEC throttles anonymous bursts, so keep "
-                     "the phrase list short and let the retry back off rather than widening it.",
-        },
-        # Federal Register API, keyless. Measured 2026-08-27: 200 in 0.09s to 0.12s, the newest RULE
-        # was published the same day, and the significant condition is honored SERVER SIDE.
-        # This is the source that supplies a demand card's why_now: a rule with a publication date
-        # and a compliance obligation, dated and mandatory and industry wide, rather than "it
-        # trended today".
-        "federal-register": {
-            "enabled": True,
-            "weight": 1.0,
-            "side": "demand",
-            "fetch": "https",
-            "url_template": "https://www.federalregister.gov/api/v1/documents.json",
-            "query": {"conditions[type][]": "RULE", "conditions[significant]": "1",
-                      "order": "newest", "per_page": 20},
-            "_control": "sourcehealth.DEFAULT_SPECS['federal-register'], which overrides the "
-                        "json_list_api control with documents.json?per_page=1&order=newest and "
-                        "asserts results holds at least one row. The register publishes on every "
-                        "business day, so an empty results list is the API failing, not the "
-                        "government going quiet.",
-            "_cost": "free, keyless, no registration. One GET per run.",
-        },
-        # ---------------------------------------------------------------- demand: budget attached
-        # USAspending.gov awards API, keyless POST. Budget evidence identifies
-        # purchasing demand; it does not establish technical feasibility.
-        # Generated examples live in reference/examples/synthetic-award-example.md.
-        "usaspending": {
-            "enabled": True,
-            "weight": 0.9,
-            "side": "demand",
-            "fetch": "https-post",
-            "endpoint": "https://api.usaspending.gov/api/v2/search/spending_by_award/",
-            "_control": "sourcehealth.DEFAULT_SPECS['usaspending'], which overrides the "
-                        "json_list_api control with the keyless GET on "
-                        "/api/v2/references/toptier_agencies/ and asserts results holds at least "
-                        "one row. A 200 with an empty list means the API is broken, not that the "
-                        "federal government stopped awarding contracts.",
-            "_cost": "free, keyless. One POST per query shape.",
-        },
-        # ---------------------------------------------------------------- demand: paid-for schlep
-        # The Muse public jobs API, keyless. Measured 2026-08-27: 200, 155 KB, 0.26s. It is the only
-        # reachable job source whose DEFAULT population is non-tech (Walmart, CVS, Eaton, Griffith
-        # Foods), which is precisely the corner Lane D keeps failing to reach. A company hiring a
-        # full time human for a repetitive task is a pain it already PAYS for.
-        # 155 KB per page is large enough to matter: slice the fields you need before handing the
-        # payload to the cross-source merge, and never drop pages without saying so.
-        "the-muse": {
-            "enabled": True,
-            "weight": 0.9,
-            "side": "demand",
-            "fetch": "https",
-            "url_template": "https://www.themuse.com/api/public/jobs?page={page}",
-            "_control": "sourcehealth.DEFAULT_SPECS['the-muse'], which overrides the json_list_api "
-                        "control with jobs?page=1 and asserts results holds at least one row. "
-                        "Measured at 155 KB, so a tiny body is a truncated or blocked response, "
-                        "not a thin job market.",
-            "_cost": "free, keyless. One GET per page, 155 KB per page on the wire.",
-        },
-        # ---------------------------------------------------------------- quarantined fetcher
-        # NOT a content lane. brightdata is a FETCHER, and it has a row here so its state is written
-        # down where the collection config is read, because the way it failed is invisible from any
-        # lane that uses it.
-        # CONTROL PROBES, 2026-08-27: scrape_as_markdown on https://example.com returned a
-        # completely empty content block, and search_engine for "weather today" returned
-        # {"organic":[],"current_page":1}. Both were well formed, neither carried an error, both
-        # carried zero data. It FAILS OPEN. It was the first hop of the retrieval chain and the sole
-        # route for the linux.do lane, 11 percent of archived cards, so its silence read as "nothing
-        # was posted" every single day.
-        # enabled=false is a QUARANTINE, not a deletion. Do not flip it back without re-running both
-        # control probes and recording the date and the payloads, the way this note does.
-        # NOTE it is disabled here and STILL PROBED: sourcehealth.DEFAULT_SPECS carries `brightdata`
-        # (search) and `brightdata-scrape` (scrape) as separate lanes, because the two tools fail
-        # independently. Quarantining a source must never be the thing that stops it being checked.
-        "brightdata": {
-            "enabled": False,
-            "role": "fetcher",
-            "suspect_since": "2026-08-27",
-            "suspect_reason": "fails open: scrape_as_markdown on https://example.com returned an "
-                              "empty content block and search_engine returned "
-                              "{\"organic\":[],\"current_page\":1}, both without an error",
-            "_control": "sourcehealth.CONTROLS['web_scrape'] (example.com must contain 'Example "
-                        "Domain') and CONTROLS['web_search'] (\"weather today\" must return at "
-                        "least one organic result). A tool that cannot fetch example.com is "
-                        "broken. These two probes are what caught it, so these two are what must "
-                        "pass before it is re-promoted.",
-            "_cost": "one brightdata call per probe. Cheap. It was never the cost that stopped "
-                     "anyone from checking, it was that nothing ever asked.",
-        },
-    },
-    "scoring": {
-        # SUPPLY (basic hotspots): hotness-first, timing is the top weight, this lane is breadth.
-        "weights": {"track_fit": 0.20, "timing": 0.25, "feasibility": 0.20,
-                    "competition": 0.15, "executability": 0.20},
-        # DEMAND (quality opportunities): pain-first. timing is de-emphasized (a durable unmet need
-        # does not need to be trending today), competition/feasibility/executability carry the weight
-        # (blue ocean + can you actually build and reach it). Used by score_opportunity(side="demand").
-        "demand_weights": {"track_fit": 0.10, "timing": 0.10, "feasibility": 0.25,
-                           "competition": 0.30, "executability": 0.25},
-        # ------------------------------------------------------------------ demand-lane knobs
-        # 2026-08-27 DEMAND-PARITY RETUNE. As shipped, the demand lane could not clear its own floor:
-        # over 45 days it produced ZERO archived demand cards while producing well-evidenced demand
-        # candidates daily. The raw (weighted-dimension) scores were comparable across sides, e.g. on
-        # 2026-08-27 demand raw 65.6..79.3 vs supply raw 65.3..83.4, but demand alone paid TWO outside
-        # haircuts (a crowdedness multiplier down to 0.545, and full news-half-life freshness decay)
-        # and was then held to a floor 5 points HIGHER than supply. Result: the best demand card of the
-        # day (raw 79.3, better than five of the seven supply cards) finished at 50.2 and was dropped,
-        # while the worst supply card (raw 65.3) finished at 55.0 and was archived. Two fixes:
-        #
-        # crowdedness_mode. Crowdedness is a COMPETITION signal, and `competition` (reverse-scored:
-        #   bluer ocean = higher) already carries 0.30 of the demand weight vector. Applying it AGAIN
-        #   as an outside multiplier double counted it, and did so with more authority than the
-        #   dimension itself: a 0.30-weight dimension can move the score by at most 30 points, while
-        #   crowdedness_penalty 0.7 moved it by up to ~55. "dimension" (the default) folds the crowd
-        #   signal INTO the competition dimension, where its authority is bounded by that weight, and
-        #   the outside multiplier is retired. Never both, that is the defect being fixed.
-        #   "legacy_multiplier" replays the OLD, double-counting behavior and exists ONLY to
-        #   calibrate new-vs-old on real history; it is not a
-        #   supported production setting.
-        # crowdedness_blend. How much of the (folded) competition dimension the numeric crowdedness
-        #   estimate speaks for, vs the LLM's own competition judgement:
-        #     competition_effective = (1 - blend) * competition + blend * (100 - crowdedness)
-        #   0.0 = ignore crowdedness entirely, 1.0 = crowdedness IS the competition dimension.
-        #   0.5 splits the say evenly. Only used when crowdedness_mode == "dimension".
-        # crowdedness_penalty. Legacy outside-multiplier strength. Only used when crowdedness_mode
-        #   == "legacy_multiplier"; inert under the shipped default.
-        #
-        # demand_freshness_mode. A durable unmet pain does not expire on a news half-life, that was
-        #   always the stated intent. The shipped "floor" implementation did not deliver it: real
-        #   demand evidence (a months-old complaint thread) landed at freshness 0.68..0.88, ABOVE the
-        #   0.6 floor, so the floor never bound and demand simply paid full news decay. "neutral"
-        #   (the default) sets demand freshness to exactly 1.0: no news decay at all, which is what
-        #   "judge durable pain on the pain, not on recency" actually means. "floor" replays the old
-        #   max(floor, decay) behavior for calibration. demand_freshness_floor is only read in
-        #   "floor" mode.
-        #
-        # min_score_to_surface_demand is the (higher) bar a demand card must clear. It is only
-        #   coherent if it is higher on a scale demand can REACH: 60 = min_score_to_archive (55) +
-        #   demand_floor_premium (5). _clamp_guardrails enforces that relationship so a config can
-        #   never restore an unreachable bar, and REPORTS it in scoring.guardrail_notes when it bites.
-        "crowdedness_mode": "dimension",
-        "crowdedness_blend": 0.5,
-        "crowdedness_penalty": 0.7,
-        "demand_freshness_mode": "neutral",
-        "demand_freshness_floor": 0.6,
-        "min_score_to_surface_demand": 60,
-        "demand_floor_premium": 5,
-        "max_demand_floor_premium": 10,
-        "min_score_to_archive": 55,
-        "min_score_to_push": 70,
-        "min_score_to_deepdive": 80,
-        # A whole platform agreeing with itself is ONE channel, not N. Per-handle origins stay
-        # (the roster exists to catch a founder by identity), but each platform contributes at most
-        # this many toward the independent count, so six x.com accounts echoing one narrative stop
-        # buying the top confidence multiplier. 0 disables the cap. Measured need: 8 of 197 archived
-        # cards cleared the red line on x.com alone, with counts up to 6.
-        "max_origins_per_platform": 2,
-        "min_independent_sources": 2,
-        "freshness_half_life_h": 72,
-        "freshness_gravity": 1.8,
-        # Lifecycle window-closed downweight (R4): a peak/declining/fading opportunity has a
-        # narrower remaining window than an emerging one (ARCHITECTURE §3.2 / §5.5). Tunable in
-        # watchlist.json; an unknown/absent stage stays neutral (1.0).
-        "lifecycle_weights": {"emerging": 1.0, "peak": 0.9, "declining": 0.75, "fading": 0.55},
-        # Weight-retuning regression gate (R2): re-weighting is a live tuning surface (§3.3/§8.3),
-        # so a proposed weight change is re-ranked against the current one and adjudicated by the
-        # deterministic gate. Drift within budget auto-passes; beyond it goes to human review; a
-        # catastrophic reorder/churn blocks. All four thresholds are config-tunable.
-        "weight_regression": {"max_tau": 0.25, "max_push_churn_frac": 0.20,
-                              "catastrophic_tau": 0.6, "catastrophic_churn_frac": 0.5},
-        # Track exploration-exploitation bandit (R6): each track is a Beta-Bernoulli arm whose
-        # posterior is learned from realized reward (pushed/archived/blocked). A deterministic
-        # Thompson draw yields a BOUNDED exploration-adjusted track weight in
-        # [explore_weight_lo, explore_weight_hi], fed into score_opportunity(track_weight=...) which
-        # re-folds it at half strength, so a promising-but-under-sampled track gets occasional lift
-        # without ever overriding the evidence-driven score. Priors + bounds + rewards are tunable.
-        "bandit": {"prior_alpha": 1.0, "prior_beta": 1.0,
-                   "explore_weight_lo": 0.5, "explore_weight_hi": 1.5,
-                   "reward_pushed": 1.0, "reward_archived": 0.6, "reward_blocked": 0.0},
-        "dedup_cosine_threshold": 0.83,
-        "dedup_simhash_hamming": 3,
-        "lookback_days": 7,
-        "resurface_score_jump": 15,
-        "samples_cap": 30,
-        "fading_quiet_days": 5,
-    },
-    "push": {"channel": "discord-relay", "max_per_day": 5},
-    "delegation": {"market-intel": {"enabled": True, "scale": "standard", "daily_cap": 4}},
-    # Signal-yield engine thresholds (yield.py). Methodology is constant; every
-    # knob here is tunable. floor is a weekly CONTRIBUTION count (default 0 = dead weight); a rostered
-    # handle at/below it for prune_after_weeks consecutive fully-observed weeks is auto-pruned
-    # (enabled=false, reversible). Report-only until min_history_days of real history (honest
-    # cold-start). A missing pulls-log entry is yield=unknown, NOT 0, and is excluded from pruning.
-    "yield": {"window_days": 30, "floor": 0, "prune_after_weeks": 2, "min_history_days": 7,
-              "propose_add_min_count": 2, "pre_viral_faves_threshold": 500,
-              "noisy_pull_min": 10, "noisy_yield_max": 0.1},
-}
+
+class ConfigError(ValueError):
+    """The selected companion exists but cannot supply usable policy."""
 
 
-def find_config_dir() -> Path | None:
-    from config_paths import companion_root
-    return companion_root()
+def _skill():
+    import skill_config
+    return skill_config.Skill(__file__)
 
 
-def _deep_merge(base: dict, over: dict) -> dict:
-    out = dict(base)
-    for k, v in (over or {}).items():
-        if isinstance(v, dict) and isinstance(out.get(k), dict):
-            out[k] = _deep_merge(out[k], v)
-        else:
-            out[k] = v
-    return out
+def schema_defaults() -> dict:
+    """The watchlist every unset field falls back to: config.schema.json defaults, nothing else."""
+    import skill_config
+    view, problems = _skill().effective({}, {}, {})
+    if problems:
+        raise ConfigError("config.schema.json defaults do not validate: " + "; ".join(problems))
+    return skill_config.thaw(view["watchlist"])
+
+
+def __getattr__(name):
+    if name == "DEFAULT_CONFIG":  # read-only view of the schema defaults, for callers and docs
+        return schema_defaults()
+    raise AttributeError(name)
+
+
+def load_effective(config_dir: str | None = None):
+    """The loader's frozen Config for the companion, or None when no companion is initialized."""
+    import skill_config
+    try:
+        return skill_config.load_config(__file__, config_dir=config_dir)
+    except skill_config.Uninitialized:
+        return None
+    except skill_config.ConfigProblem as exc:
+        raise ConfigError(str(exc)) from None
 
 
 def _clamp_guardrails(cfg: dict) -> dict:
     """Guardrails only TIGHTEN, never loosen (信条 / audit LOW#1).
 
-    A user watchlist.json deep-merges over the defaults and could otherwise *relax* a safety rail
+    A user's config/watchlist.json overrides the schema defaults and could otherwise *relax* a safety rail
 , drop min_independent_sources to 0, blank out `exclude`, or push the score floors down to flood
     the channel. We re-impose the built-in defaults as a FLOOR: the user may make a rail stricter
     (raise a threshold, add excludes) but can never weaken it below the shipped baseline. Idempotent.
     """
-    d = DEFAULT_CONFIG["scoring"]
+    defaults = schema_defaults()
+    d = defaults["scoring"]
     sc = cfg.setdefault("scoring", {})
     # Every clamp that actually BITES appends a human-readable line here, so "the config was checked
     # and nothing needed changing" (empty list) and "a rail silently rewrote your config" (non-empty)
@@ -485,10 +137,10 @@ def _clamp_guardrails(cfg: dict) -> dict:
     user_excl = cfg.get("exclude") or []
     if not isinstance(user_excl, list):
         user_excl = []
-    cfg["exclude"] = sorted(set(DEFAULT_CONFIG["exclude"]) | set(str(x) for x in user_excl))
+    cfg["exclude"] = sorted(set(defaults["exclude"]) | set(str(x) for x in user_excl))
 
     # §9 anti-self-deception yield rails only TIGHTEN, never loosen (same invariant as the scoring
-    # rails, audit HARDEN). A user watchlist.json deep-merges over the defaults and could otherwise
+    # rails, audit HARDEN). A user's config/watchlist.json overrides the defaults and could otherwise
     # GUT the roster in one --apply run, set yield.floor:1000 (every pulled handle reads "dead"),
     # prune_after_weeks:1 (prune on a single week), or min_history_days:0 (nullify the cold-start
     # guard). We re-impose the built-in defaults as a SAFE bound in the anti-mass-prune direction:
@@ -505,7 +157,7 @@ def _clamp_guardrails(cfg: dict) -> dict:
     # The user may still make each STRICTER (prune slower / require more history / a LARGER window).
     # The remaining knobs (propose_add_min_count, human-gated, noisy_*, pre_viral) stay tunable both
     # ways. Idempotent; a malformed value resets to the shipped default.
-    yd = DEFAULT_CONFIG["yield"]
+    yd = defaults["yield"]
     y = cfg.get("yield")
     if not isinstance(y, dict):
         y = {}
@@ -538,65 +190,20 @@ def _clamp_guardrails(cfg: dict) -> dict:
     return cfg
 
 
-class ConfigError(ValueError):
-    """A selected watchlist exists but cannot supply usable policy."""
+def load_config(config_dir: str | None = None) -> dict:
+    """The effective watchlist: owner overrides over schema defaults, with guardrails clamped.
 
-
-def _validate_config_shape(value, defaults, name='watchlist'):
-    import math
-    if isinstance(defaults, dict):
-        if not isinstance(value, dict):
-            raise ConfigError(name + ' must be an object')
-        for key, child in value.items():
-            if key in defaults:
-                _validate_config_shape(child, defaults[key], name + '.' + key)
-    elif isinstance(defaults, list):
-        if not isinstance(value, list):
-            raise ConfigError(name + ' must be a list')
-        if defaults:
-            for index, child in enumerate(value):
-                _validate_config_shape(child, defaults[0], f'{name}[{index}]')
-    elif isinstance(defaults, bool):
-        if not isinstance(value, bool):
-            raise ConfigError(name + ' must be boolean')
-    elif isinstance(defaults, (int, float)):
-        try:
-            numeric = float(value)
-        except (TypeError, ValueError, OverflowError) as exc:
-            raise ConfigError(name + ' must be finite numeric policy') from exc
-        if isinstance(value, bool) or not math.isfinite(numeric):
-            raise ConfigError(name + ' must be finite numeric policy')
-    elif isinstance(defaults, str) and not isinstance(value, str):
-        raise ConfigError(name + ' must be a string')
-
-
-def load_config(explicit_path: str | None = None) -> dict:
-    """Probe for watchlist.json; deep-merge over DEFAULT_CONFIG. Never raises on absence ,
-    a missing companion repo degrades to the built-in default set (documented behavior).
-    Safety-critical rails are clamped to their built-in floor (guardrails only tighten)."""
-    path = None
-    if explicit_path:
-        path = Path(explicit_path).expanduser()
-    else:
-        d = find_config_dir()
-        if d:
-            cand = d / "watchlist.json"
-            path = cand
-    if path and os.path.lexists(path):
-        try:
-            from private_storage import exclusive_path
-            path = exclusive_path(path)
-            user = json.loads(path.read_text(encoding="utf-8-sig"))
-            _validate_config_shape(user, DEFAULT_CONFIG)
-            if 'tracks' in user:
-                ids = [track.get('id') for track in user['tracks']]
-                if (not ids or any(not isinstance(value, str) or not value.strip() for value in ids)
-                        or len(ids) != len(set(ids))):
-                    raise ConfigError('watchlist tracks require unique nonempty ids')
-            return _clamp_guardrails(_deep_merge(DEFAULT_CONFIG, user))
-        except (OSError, ValueError, TypeError, RuntimeError, KeyError) as exc:
-            raise ConfigError('selected watchlist config is unusable: ' + str(path)) from exc
-    return json.loads(json.dumps(DEFAULT_CONFIG))  # deep copy
+    No companion yet means the schema defaults (a fresh clone still runs its keyword lane);
+    an invalid or unmigrated companion raises ConfigError naming the fix."""
+    import skill_config
+    cfg = load_effective(config_dir)
+    if cfg is None:
+        return schema_defaults()
+    watch = skill_config.thaw(cfg.view["watchlist"])
+    # Lanes are probed and reported in the schema's declared order, whatever order the file uses.
+    order = cfg.skill.resolve(cfg.skill.schema["$defs"]["watchlist"])["properties"]["sources"]["properties"]
+    watch["sources"] = {k: watch["sources"][k] for k in order if k in watch["sources"]}
+    return _clamp_guardrails(watch)
 
 
 # --------------------------------------------------------------------------- entities
@@ -737,8 +344,7 @@ def community_source_set(cfg: dict | None) -> set:
     """Lowercased set of source/origin labels that qualify a single-origin signal for Track 2.
 
     Reads ``community_pulse.community_sources`` (a list) when present + non-empty; otherwise the
-    built-in default lane set, so recognition works even on DEFAULT_CONFIG (no community_pulse
-    block)."""
+    built-in default lane set, so recognition works even when the list is emptied."""
     cp = ((cfg or {}).get("community_pulse") or {})
     srcs = cp.get("community_sources")
     if isinstance(srcs, list):

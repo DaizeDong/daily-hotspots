@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Validate the selected companion configuration for daily-hotspots.
+"""The daily-hotspots verify step: is the selected companion ready for a run?
 
-Selection and required fields are defined in CONFIG.md and config.contract.json.
-Explicit CLI paths isolate environment selection. Runtime uses the same fleet_guards
-companion discovery; invalid selectors never fall through to another companion.
+It checks the configuration through the vendored loader and config.schema.json (stamp, stored
+overrides, effective view), reports values the guardrail clamp will tighten, reads the roster
+state, confirms the pseudonym salt has a source, and probes the sibling skills. CONFIG.md describes
+every field. Values of secrets are never read into the output.
 """
 import argparse
-import json
 import math
 import os
 import re
@@ -26,7 +26,7 @@ try:
 except Exception:
     lib = None
 try:
-    import roster  # type: ignore  # roster.validate_roster, the roster.json schema gate
+    import roster  # type: ignore  # roster.read_state, the roster state reader
 except Exception:
     roster = None
 
@@ -43,13 +43,6 @@ SKILLS_DIR_ENV = "DAILY_HOTSPOTS_SKILLS_DIR"
 # MCP servers the source-wiring layer needs. Probed only with --check-mcp (a
 # subprocess to `claude mcp list`), OFF by default; the companion path check always runs.
 REQUIRED_MCPS = ("twitterapi", "brightdata")
-
-
-def _read_text(path):
-    """Read a file and CLOSE it. The bare open(...).read() this replaces leaked a handle
-    per call, which on Windows also keeps the file locked for the rest of the process."""
-    with open(path, "r", encoding="utf-8", errors="replace") as fh:
-        return fh.read()
 
 
 def skills_root():
@@ -106,7 +99,7 @@ def check_required_mcps(required=REQUIRED_MCPS, runner=None):
 
 
 def validate_yield_block(y):
-    """Range/type gate for the watchlist.json ``yield`` tuning block. Returns
+    """Range/type gate for the config/watchlist.json ``yield`` tuning block. Returns
     ``(ok, errors)``.
 
     The runtime loader (lib._clamp_guardrails) TIGHTENS the §9 anti-self-deception rails so a
@@ -175,7 +168,7 @@ def validate_yield_block(y):
 
 
 def validate_sources_block(sources, yield_block=None):
-    """Range/type gate for watchlist.json ``sources.twitterapi.min_faves_rostered``.
+    """Range/type gate for config/watchlist.json ``sources.twitterapi.min_faves_rostered``.
     Returns ``(ok, errors)``.
 
     A rostered pull exists to catch a founder's post BELOW the keyword search's own ``min_faves:500``
@@ -209,64 +202,25 @@ def validate_sources_block(sources, yield_block=None):
     return (len(errs) == 0), errs
 
 
-def validate_source_filters(sources):
-    """Type gate for the community-lane keep/drop whitelists. Returns ``(ok, errors)``.
-
-    Each community source (linux.do / v2ex / cn-feeds) filters items by ``keep_nodes`` /
-    ``keep_categories`` / ``drop_nodes`` / ``drop_categories``, which MUST be JSON arrays. A bare
-    string (``"keep_nodes": "geek"`` instead of ``["geek"]``) is a plausible typo that the runtime
-    coerces to a single-element list, but if that coercion is ever removed, iterating the string
-    character-by-character (``{'g','e','k'}``) silently blinds the ENTIRE lane (every item dropped as
-    not-whitelisted). The doctor must not print READY over that, so any non-array keep/drop value is a
-    LOUD FAIL here naming the exact source + key. A number/object is likewise rejected."""
-    errs = []
-    if not isinstance(sources, dict):
-        return True, errs
-    filter_keys = ("keep_nodes", "keep_categories", "drop_nodes", "drop_categories")
-    for sname, scfg in sources.items():
-        if not isinstance(scfg, dict):
-            continue
-        for k in filter_keys:
-            if k not in scfg:
-                continue
-            v = scfg[k]
-            if not isinstance(v, list):
-                errs.append("sources.%s.%s must be a JSON array (list), got %s %r, a bare string is "
-                            "iterated char-by-char and blinds the whole lane (use [\"...\"])"
-                            % (sname, k, type(v).__name__, v))
-            elif not all(isinstance(x, str) for x in v):
-                errs.append("sources.%s.%s must be a list of strings" % (sname, k))
-    return (len(errs) == 0), errs
-
-
-def discover(override):
-    from config_paths import companion_root
-    selected = companion_root(override)
-    return (str(selected), "shared companion selection") if selected is not None else (None, None)
-
-
 def main():
-    ap = argparse.ArgumentParser(description="Validate the daily-hotspots companion config.")
+    ap = argparse.ArgumentParser(description="Verify the daily-hotspots companion: configuration, "
+                                             "roster state, secrets and sibling skills.")
     ap.add_argument("--config-dir", default=None)
     ap.add_argument("--check-mcp", action="store_true",
-                    help="also probe MCP reachability via `claude mcp list` (subprocess; off by "
-                         "default; PRIVATE storage verification still runs)")
+                    help="also probe MCP reachability via `claude mcp list` (subprocess; off by default)")
     a = ap.parse_args()
 
+    import skill_config as sc
+    skill = sc.Skill(__file__)
     try:
-        cfg, how = discover(a.config_dir)
-    except (OSError, ValueError, RuntimeError) as exc:
+        cfg_root, how = skill.resolve_root(a.config_dir)
+    except sc.ConfigProblem as exc:
         print("NOT READY: " + str(exc))
         return 1
-    print("Config doctor for skill 'daily-hotspots'")
-    print("Discovery env var: %s  (then the proven sibling daily-hotspots-config; no home default)" % ENV_VAR)
-    if not cfg:
-        print("  [%s] config located -> none found." % FAIL)
-        print("       The skill still RUNS on built-in defaults (degrade-safe), but to tune it:")
-        print("       set %s=<dir> or run: python skills/daily-hotspots/scripts/init_config.py" % ENV_VAR)
-        return 1
+    cfg = str(cfg_root)
+    print("Verify for skill 'daily-hotspots'")
+    print("Discovery: --config-dir, then %s, then the proven sibling daily-hotspots-config" % ENV_VAR)
     print("  resolved via %s -> %s" % (how, cfg))
-    print("RESOLVED: " + cfg)
     print("-" * 60)
 
     results = []
@@ -274,157 +228,73 @@ def main():
     def check(name, ok, detail=""):
         results.append((name, ok, detail))
 
-    check("config dir exists", os.path.isdir(cfg))
     try:
         private_storage.prove(cfg)
         check("PRIVATE companion located", True)
     except RuntimeError as exc:
         check("PRIVATE companion located", False, str(exc))
 
-    # watchlist.json, the user-tunable surface (optional file, but if present must be valid).
-    wl = os.path.join(cfg, "watchlist.json")
-    wl_present = os.path.isfile(wl)
-    check("watchlist.json present", wl_present,
-          "absent => skill runs on built-in DEFAULT_CONFIG (allowed)")
-    if wl_present:
+    # The configuration contract: stamp, stored overrides and the effective view, all from
+    # config.schema.json through the vendored loader (config_cli.py doctor prints the same facts).
+    state, detail = skill.classify(cfg)
+    check("config stamp current", state == "current",
+          "%s (%s); run python skills/daily-hotspots/scripts/config_cli.py migrate" % (state, detail))
+    raw = {}
+    if state == "current":
+        raw = skill.read_documents(cfg)
+        stored = skill.problems(raw, stored=True)
+        check("config overrides valid against the stored schema", not stored, "; ".join(stored[:4]))
+        if not stored:
+            _, effective = skill.effective(raw, os.environ, {})
+            check("config effective view valid", not effective, "; ".join(effective[:4]))
+        watch = raw.get("watchlist") or {}
+        # A loosening value is tightened by the runtime clamp, so report it or the owner never
+        # learns the setting was ignored.
+        yok, yerrs = validate_yield_block(watch.get("yield"))
+        check("yield block within guardrails", yok, "; ".join(yerrs[:4]))
+        sok, serrs = validate_sources_block(watch.get("sources"), watch.get("yield"))
+        check("min_faves_rostered within anti-mass-prune cap", sok, "; ".join(serrs[:4]))
+        for name, spec in skill.x.get("secrets", {}).items():
+            if name != "pseudonym_salt":
+                continue
+            found = [s for s in spec["sources"] if sc.read_secret_source(skill, cfg, s, os.environ)]
+            check("secret %s provided" % name, bool(found),
+                  "no source present: %s" % ", ".join(spec["sources"]))
+
+    # The runtime roster state (DATA): cursor, receipts and suppressions beside the archive.
+    if roster is None:
+        check("roster state readable", False, "roster.py is not importable from %s" % _LIB_DIR)
+    else:
         try:
-            with open(wl, "r", encoding="utf-8-sig") as f:
-                data = json.load(f)
-            check("watchlist.json valid JSON object", isinstance(data, dict),
-                  "type %s" % type(data).__name__)
-            if isinstance(data, dict) and "schema_version" in data:
-                check("schema_version is int", isinstance(data.get("schema_version"), int),
-                      "got %r" % data.get("schema_version"))
-            # yield tuning block: a loosening/malformed value is silently tightened by
-            # the runtime clamp, so surface it here or the user never learns their setting was ignored.
-            yok, yerrs = validate_yield_block(data.get("yield") if isinstance(data, dict) else None)
-            check("yield block within guardrails", yok, "; ".join(yerrs[:4]))
-            # §6/§8/§9 collection-side rail: min_faves_rostered routes around the anti-mass-prune
-            # clamp if left unbounded, surface a will-be-capped value the same way the yield block is.
-            sok, serrs = validate_sources_block(
-                data.get("sources") if isinstance(data, dict) else None,
-                data.get("yield") if isinstance(data, dict) else None)
-            check("min_faves_rostered within anti-mass-prune cap", sok,
-                  "; ".join(serrs[:4]))
-            # §6 community-lane rail: keep/drop whitelists must be arrays. A bare-string typo
-            # ("keep_nodes":"geek") is char-shredded at runtime unless coerced and silently blinds the
-            # whole lane, surface the bad type here so READY never hides a dark V2EX/linux.do lane.
-            sfok, sferrs = validate_source_filters(
-                data.get("sources") if isinstance(data, dict) else None)
-            check("community source keep/drop lists are arrays", sfok,
-                  "; ".join(sferrs[:4]))
-        except Exception as e:
-            check("watchlist.json valid JSON object", False, str(e))
+            path = private_storage.prove(roster.resolve_config_roster_path(cfg))
+            st, err = roster.read_state(path)
+            check("roster state readable", err is None,
+                  err or "absent means cursor 0 and nothing suppressed")
+        except RuntimeError as exc:
+            check("roster state readable", False, str(exc))
 
-    # registry.json, optional Mode-B audit inventory.
-    reg = os.path.join(cfg, "registry.json")
-    if os.path.isfile(reg):
-        try:
-            with open(reg, "r", encoding="utf-8-sig") as f:
-                rdata = json.load(f)
-            check("registry.json valid JSON", True)
-            check("registry mode is A or B", rdata.get("mode") in ("A", "B"), "got %r" % rdata.get("mode"))
-            check("registry tools[] is a list", isinstance(rdata.get("tools"), list),
-                  "type %s" % type(rdata.get("tools")).__name__)
-        except Exception as e:
-            check("registry.json valid JSON", False, str(e))
-
-    # secrets gate (Mode B).
-    check("secrets/ dir present", os.path.isdir(os.path.join(cfg, "secrets")))
-    from config_paths import storage_mode
-    try:
-        mode = storage_mode(cfg)
-        check("credential storage mode", True, mode)
-    except (OSError, ValueError) as exc:
-        mode = None
-        check("credential storage mode", False, str(exc))
-    gi = os.path.join(cfg, ".gitignore")
-    gi_ok = os.path.isfile(gi)
-    check(".gitignore present", gi_ok)
-    if mode == "B" and gi_ok:
-        with open(gi, encoding="utf-8") as stream:
-            txt = stream.read()
-        check("Mode B .gitignore blocks secrets (secrets/* + *.env)",
-              "secrets/" in txt and "*.env" in txt)
-
-    # self-contained (E5): no absolute-path leakage in committed config files.
-    leak = []
-    for rel in ("watchlist.json", "registry.json", ".gitignore",
-                os.path.join("secrets", "README.md")):
-        p = os.path.join(cfg, rel)
-        if os.path.isfile(p):
-            t = _read_text(p)
-            if any(s in t for s in ("C:\\", "C:/", "/home/", "/Users/", "/root/")):
-                leak.append(rel)
-    check("self-contained (no hardcoded absolute paths)", not leak, "leaks in %s" % leak)
-
-    # roster.json, the X KOL roster data asset. Absent => empty roster (the X
-    # open-discovery keyword search still runs), but a PRESENT roster must be schema-valid so a
-    # malformed handle/tier never silently corrupts the account-pull loop or the yield engine.
-    rj = None
-    try:
-        if roster is None:
-            raise RuntimeError("runtime roster resolver is unavailable")
-        rj = str(private_storage.prove(roster.resolve_config_roster_path(cfg)))
-        check("roster.json runtime path verified", True, rj)
-    except RuntimeError as exc:
-        check("roster.json runtime path verified", False, str(exc))
-    rj_present = bool(rj and os.path.isfile(rj))
-    check("roster.json present (X KOL roster)", rj_present,
-          "absent => empty roster; run init_config, then curate the effective runtime roster")
-    if rj_present:
-        try:
-            with open(rj, "r", encoding="utf-8-sig") as f:
-                rdata = json.load(f)
-            if roster is not None:
-                rok, rerrs = roster.validate_roster(rdata)
-                check("roster.json schema valid", rok, "; ".join(rerrs[:4]))
-            else:
-                check("roster.json valid JSON (roster.py not importable -> structural only)",
-                      isinstance(rdata, (dict, list)), "type %s" % type(rdata).__name__)
-        except Exception as e:
-            check("roster.json schema valid", False, str(e))
-
-    # dependency-skill reachability: the sibling skills daily-hotspots delegates to must be
-    # junctioned + reachable, or the install silently degrades. A junction probe fails LOUD instead.
     for name, ok, detail in check_dependency_skills():
         check("dependency skill reachable: %s" % name, ok,
               "not found at %s (junction it; see the README)" % detail)
-    # MCP reachability: the source-wiring MCPs (twitterapi/brightdata) the whole design
-    # depends on. The probe is a `claude mcp list` SUBPROCESS, so it stays opt-in behind --check-mcp
-    # to keep source MCP probing opt-in. But §4 says "never silently degrade": when the probe
-    # DOES run, a soft-SKIP (claude CLI absent -> ok=True) must not masquerade as a verified PASS (the
-    # printer below surfaces its detail even on PASS), and on the DEFAULT run the doctor must not stay
-    # MUTE about these MCPs, it emits a visible SKIP advisory naming them + how to verify (below the
-    # results). Either way a dead X-roster / linux.do lane can never hide behind a bare READY.
     if a.check_mcp:
         for name, ok, detail in check_required_mcps():
             check("MCP reachable: %s" % name, ok, detail)
 
-    # exercise the REAL loader so doctor proves the runtime contract (degrade-safe + guardrails).
-    if lib is not None:
+    # Exercise the real runtime loader, guardrail clamp included.
+    if lib is not None and state == "current":
         try:
-            loaded = lib.load_config(str(wl) if wl_present else None)
+            loaded = lib.load_config(cfg)
             ok = isinstance(loaded, dict) and int(loaded["scoring"]["min_independent_sources"]) >= 2
             check("lib.load_config loads + guardrails hold (min_independent_sources >= 2)", ok)
         except Exception as e:
             check("lib.load_config loads", False, str(e))
-    else:
-        check("runtime loader available", False,
-              "lib.py not importable from %s; runtime readiness is unverified" % _LIB_DIR)
 
     n_fail = sum(1 for _, ok, _ in results if not ok)
     for nm, ok, detail in results:
         line = "  [%s] %s" % (PASS if ok else FAIL, nm)
-        # show the detail on any failure, and ALSO on an MCP check even when it "passed": a soft-SKIP
-        # (claude CLI absent -> ok=True) must surface its skip reason so it can never masquerade as a
-        # verified-reachable PASS (§4 no silent degrade).
         if detail and (not ok or nm.startswith("MCP reachable:")):
             line += "  -> %s" % detail
         print(line)
-    # §4 never-silently-degrade: on the DEFAULT (no --check-mcp) run the doctor is otherwise MUTE about
-    # the source-wiring MCPs the design depends on, surface them explicitly so READY can't imply an
-    # MCP reachability it never checked.
     if not a.check_mcp:
         print("  [SKIP] MCP reachability NOT verified this run (not requested): %s"
               % ", ".join(REQUIRED_MCPS))
@@ -432,9 +302,9 @@ def main():
               "`claude mcp list`.")
     print("-" * 60)
     if n_fail:
-        print("NOT READY: %d check(s) failed. Fix the above (or re-run init_config.py)." % n_fail)
+        print("NOT READY: %d check(s) failed. Fix the above; CONFIG.md describes every field." % n_fail)
         return 1
-    print("READY: config at %s conforms. Tune watchlist.json + add secrets/<slug>.env." % cfg)
+    print("READY: companion at %s conforms." % cfg)
     return 0
 
 

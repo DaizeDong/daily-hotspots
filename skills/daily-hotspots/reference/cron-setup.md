@@ -85,7 +85,7 @@ the task injects with `credvault exec --map <companion>/automation/vault.map.jso
 **no MCP, no LLM, deterministic**. It was the one missing wire: `flag_drift_and_dead` + the
 `run.py --yield --user-info` ingest were already built + tested; nothing GENERATED the sweep.
 
-- **What it does**: sweeps every ENABLED handle → writes `archive/identity-sweep-YYYY-MM.json`
+- **What it does**: sweeps every ENABLED handle → writes `data/archive/identity-sweep-YYYY-MM.json`
   (`{handle: <user data>|null}`), then (`--feed-yield`) pipes it into `run.py --yield --user-info
   <sweep> --write-review` (report-only). What happens to a flag from there is
   `reference/roster-evolution.md`. A transient network error RAISES (fails loud) rather than
@@ -102,7 +102,7 @@ The log path check can fail before a file exists; consult console diagnostics in
 ## Opt-in completeness scan, `DailyHotspotsCompleteness`
 
 Declared with `enabled: false`: `wrapper.ps1 -CompletenessOnly` daily at 09:11 names every date
-without a digest (`archive/completeness.json`). Turn it on with `"enabled": true` for its ID in the
+without a digest (`data/archive/completeness.json`). Turn it on with `"enabled": true` for its ID in the
 companion's `automation/tasks.local.json` and re-run `install-skill`.
 
 ## Base due/tick integration (A + B)

@@ -1,0 +1,52 @@
+{
+  "transitions": [
+    {
+      "from": 0,
+      "to": 1,
+      "kind": "transform",
+      "module": "0001_from_legacy.py",
+      "summary": "Adopt config.schema.json: watchlist.json and the roster entries move to config/ as overrides of the schema defaults, the rotation cursor and receipts move to data/roster-state.json, the archive moves under data/, and registry.json is kept as data/legacy/registry.json",
+      "legacy_markers": [
+        "watchlist.json",
+        "roster.json"
+      ],
+      "sources": [
+        "watchlist.json",
+        "roster.json",
+        ".gitignore"
+      ],
+      "retire": [
+        "/schema_version",
+        "/_note",
+        "/schedule/cron",
+        "/schedule/tz",
+        "/push/channel",
+        "/push/quiet/*",
+        "/push/quiet_hours_tz",
+        "/delegation/market-intel/trigger",
+        "/community_pulse/rank_by/*",
+        "/community_pulse/_note",
+        "/yield/_note",
+        "/sources/twitterapi/roster_ref",
+        "/sources/twitterapi/_note",
+        "/sources/linux.do/keep_rule",
+        "/sources/linux.do/_note",
+        "/sources/reddit/_note",
+        "/sources/v2ex/_note",
+        "/sources/cn-feeds/_note",
+        "/sources/google-news-trends/_dead",
+        "/sources/duckduckgo/_hard_disabled"
+      ],
+      "data_moves": [
+        {
+          "from": "archive",
+          "to": "data/archive"
+        },
+        {
+          "from": "registry.json",
+          "to": "data/legacy/registry.json"
+        }
+      ]
+    }
+  ]
+}

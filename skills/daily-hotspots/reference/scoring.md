@@ -1,7 +1,7 @@
 # Step 2, Classification + scoring (reproducible rubric)
 
 This shard is the authoritative description of what `scripts/classify.py` and `scripts/score.py`
-actually compute. Knob defaults live once in `scripts/lib.py:DEFAULT_CONFIG` ([CONFIG.md](../../../CONFIG.md));
+actually compute. Knob defaults live once in `config.schema.json` ([CONFIG.md](../../../CONFIG.md));
 this file explains what each one does to a card.
 
 **Invariants, true under every tuning.** The LLM only ever proposes the five per-dimension scores;
@@ -12,7 +12,7 @@ that bites is recorded in `scoring.guardrail_notes` rather than applied silently
 ## Two-axis classification (frozen enums, anti-drift)
 
 `scripts/classify.py` is deterministic: the same input always yields the same label. Never let
-the model invent a category; the enum lives in `watchlist.json` and a new one needs a
+the model invent a category; the enum lives in `config/watchlist.json` and a new one needs a
 `schema_version` bump, which is what keeps cross-day ranking comparable.
 
 **Exclude mute runs first.** `check_excluded` returns the first matching `exclude` term and the

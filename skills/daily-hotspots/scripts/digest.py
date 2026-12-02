@@ -26,7 +26,7 @@ from archive import resolve_archive_dir
 
 # Bound the overslept-machine backfill so a months-asleep laptop never floods the channel with
 # hundreds of digests; we emit at-least-once for the most RECENT N missed days (today always
-# included). 30 mirrors the samples ring-buffer cap (lib DEFAULT_CONFIG.scoring.samples_cap).
+# included). 30 mirrors the samples ring-buffer cap (config.schema.json scoring.samples_cap).
 CATCHUP_CAP = 30
 
 

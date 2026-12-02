@@ -1274,11 +1274,11 @@ def main() -> int:
                     help="run the weekly signal-yield pass instead of the candidate "
                          "pipeline (delegates to yield.py)")
     ap.add_argument("--apply", action="store_true",
-                    help="(with --yield) apply the reversible auto-prune to roster.json")
+                    help="(with --yield) apply the reversible auto-prune to data/roster-state.json")
     ap.add_argument("--write-review", action="store_true",
                     help="(with --yield) write archive/roster-review.md")
     ap.add_argument("--roster", default="",
-                    help="explicit roster.json path (with --sources / --yield); default = config probe")
+                    help="explicit combined roster file (with --sources / --yield); default = the companion roster")
     ap.add_argument("--user-info", default="",
                     help="(with --yield) get_user_info sweep JSON {handle: info} -> identity flags (§9)")
     ap.add_argument("--bandit", action="store_true",

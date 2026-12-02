@@ -57,7 +57,7 @@ the reader to skim.
 
 ### Guardrails Only Tighten
 
-`watchlist.json` is deep-merged over the defaults, and `lib._clamp_guardrails()` then floors the
+`config/watchlist.json` overrides the schema defaults, and `lib._clamp_guardrails()` then floors the
 independent-origin minimum and the archive and push score bars at their shipped values and unites
 `exclude` with the built-ins, recording every clamp that bit. A user can make the radar stricter but
 never weaker. Rejected alternative: fully user-tunable thresholds, where one config edit can flood

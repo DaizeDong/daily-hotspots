@@ -24,7 +24,7 @@ Anti-self-deception guardrails (section 9), all enforced here:
   * only auto-PRUNE, never auto-ADD (no echo-chamber self-reinforcement);
   * report-only until >= ``min_history_days`` (default 7) of real history (honest cold-start);
   * prune is reversible (enabled=false, surfaced in the review queue for un-pruning);
-  * thresholds are config (watchlist.json ``yield`` block), not hardcoded (methodology constant,
+  * thresholds are config (config/watchlist.json ``yield`` block), not hardcoded (methodology constant,
     thresholds tunable);
   * NEVER fabricate: a handle/source with a missing pulls-log entry gets ``yield=None`` (unknown,
     NOT 0) and is excluded from prune consideration.
@@ -52,7 +52,7 @@ from archive import resolve_archive_dir
 KIND_HANDLE = "handle"
 KIND_SOURCE = "source"
 
-# Fallback thresholds. The live tunable surface is watchlist.json's ``yield`` block (lib defaults
+# Fallback thresholds. The live tunable surface is config/watchlist.json's ``yield`` block (lib defaults
 # carry the same values); a user value deep-merges over these. Kept as a module constant only so a
 # call with an empty/partial config still has a defined floor -- the same pattern roster.py uses for
 # DEFAULT_MIN_FAVES_ROSTERED. Methodology is constant; every threshold here is overridable by config.
@@ -891,7 +891,7 @@ def render_review_md(report: dict) -> str:
         lines.append("> report-only: fewer than the minimum days of real history; no pruning applied.")
         lines.append("")
     if not written:
-        lines.append("> NOTHING WAS APPLIED this pass: roster.json was not written, so every handle "
+        lines.append("> NOTHING WAS APPLIED this pass: the roster state was not written, so every handle "
                      "listed under 'proposed prunes' is STILL ENABLED. Re-run with --apply to disable "
                      "them.")
         lines.append("")
@@ -902,7 +902,7 @@ def render_review_md(report: dict) -> str:
 
     # PROPOSED vs APPLIED are two different facts and they get two different blocks. The single
     # merged "recently pruned ... enabled=false" section documented 23 handles as disabled that were
-    # still enabled in roster.json, because it listed this pass's DECISIONS regardless of whether
+    # still enabled in the roster, because it listed this pass's DECISIONS regardless of whether
     # --apply ever ran. Membership is now decided by the ROSTER, not by the decision list: the
     # applied section below is exactly the entries whose ``enabled`` is false right now, and anything
     # decided but not written is filed here, above, as a proposal that changed nothing.
@@ -943,9 +943,11 @@ def render_review_md(report: dict) -> str:
         lines.append("_none_")
     lines.append("")
 
-    lines.append("## recently pruned (reversible: enabled=false, un-prune here)")
+    lines.append("## recently pruned (reversible, un-prune here)")
     lines.append("")
-    lines.append("Every handle below is disabled in roster.json RIGHT NOW. A decision that was only "
+    lines.append("Every handle below is disabled RIGHT NOW: either the owner set enabled=false in "
+                 "config/roster.json, or a prune is recorded under `suppressed` in "
+                 "data/roster-state.json (delete that key to un-prune). A decision that was only "
                  "proposed this pass is not here; it is in the proposed-prunes block above.")
     lines.append("")
     # Every CURRENTLY-disabled handle, so a prune applied in a PRIOR run stays discoverable for
@@ -1164,7 +1166,7 @@ def run_yield(roster, records, pull_lines, cfg: dict | None = None, now=None,
         "report_only_reason": ("cold_start" if cold_start
                                else ("history_untrusted" if prune_blocked
                                      else (None if applied else "apply_not_requested"))),
-        # The truthful pair: what was proposed vs what was actually written to roster.json.
+        # The truthful pair: what was proposed vs what was actually written to the roster state.
         "roster_written": applied,
         "prune_proposed": len(prune),
         "prune_applied": len(prune) if applied else 0,
@@ -1385,14 +1387,14 @@ def register_yield_item(ledger, week: str | None = None, summary: str = "", now=
 def main(argv: list | None = None) -> int:
     """Weekly yield pass. Default is REPORT-ONLY (prints the JSON report, writes nothing).
 
-    Flags: ``--apply`` also disables pruned handles in roster.json and saves it; ``--write-review``
+    Flags: ``--apply`` also suppresses pruned handles in data/roster-state.json; ``--write-review``
     also writes archive/roster-review.md; ``--archive-dir`` / ``--roster`` override the config-dir
     probe (used by tests / dry runs so the live companion is never touched implicitly)."""
     import argparse
     ap = argparse.ArgumentParser(description="daily-hotspots signal-yield engine")
     ap.add_argument("--archive-dir", default=None)
     ap.add_argument("--roster", default=None)
-    ap.add_argument("--apply", action="store_true", help="apply auto-prune to roster.json (reversible)")
+    ap.add_argument("--apply", action="store_true", help="apply auto-prune as reversible suppressions in data/roster-state.json")
     ap.add_argument("--write-review", action="store_true", help="write archive/roster-review.md")
     ap.add_argument("--user-info", default=None,
                     help="path to a get_user_info sweep JSON {handle: info} -> identity flags (§9)")
@@ -1400,7 +1402,7 @@ def main(argv: list | None = None) -> int:
 
     cfg = load_config()
     roster = load_roster(path=args.roster)
-    # AUDITED reads: the CLI is the path that can write roster.json, so it is the path that must be
+    # AUDITED reads: the CLI is the path that can write the roster state, so it is the path that must be
     # able to say "I could not read the numerator" instead of quietly treating it as zero.
     records, num_status = load_opportunities_audited(args.archive_dir)
     pulls, den_status = load_pulls_audited(args.archive_dir)

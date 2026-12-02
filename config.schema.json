@@ -1,0 +1,2217 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:skill-config:daily-hotspots",
+  "title": "Daily Hotspots Configuration",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "watchlist",
+    "roster"
+  ],
+  "properties": {
+    "watchlist": {
+      "$ref": "#/$defs/watchlist"
+    },
+    "roster": {
+      "$ref": "#/$defs/roster"
+    }
+  },
+  "x-config": {
+    "schema_version": 1,
+    "skill": "daily-hotspots",
+    "discovery": {
+      "env": "DAILY_HOTSPOTS_CONFIG",
+      "sibling": "daily-hotspots-config"
+    },
+    "documents": {
+      "watchlist": {
+        "artifact": "config-watchlist"
+      },
+      "roster": {
+        "artifact": "config-roster"
+      }
+    },
+    "secrets": {
+      "pseudonym_salt": {
+        "sources": [
+          "env:DAILY_HOTSPOTS_PSEUDONYM_SALT",
+          "artifact:secret-pseudonym-salt"
+        ],
+        "description": "HMAC salt behind author pseudonyms; changing it breaks pseudonym continuity"
+      },
+      "twitterapi_token": {
+        "sources": [
+          "env:TWITTERAPI_IO_TOKEN"
+        ],
+        "description": "twitterapi.io key of the monthly identity sweep, injected by its launcher"
+      },
+      "firecrawl_api_key": {
+        "sources": [
+          "env:FIRECRAWL_API_KEY"
+        ],
+        "description": "Firecrawl key the collector uses for the trustpilot lane"
+      }
+    },
+    "env": {
+      "DAILY_HOTSPOTS_NOW": {
+        "type": "string",
+        "description": "Frozen ISO clock for replays and dry runs; wins over SCHEDULE_NOW."
+      },
+      "SCHEDULE_NOW": {
+        "type": "string",
+        "description": "Frozen ISO clock shared with schedule-reminder."
+      },
+      "DAILY_HOTSPOTS_DRYRUN": {
+        "type": "boolean",
+        "description": "Render the push without sending it."
+      },
+      "DAILY_HOTSPOTS_RELAY_CMD": {
+        "type": "string",
+        "description": "Command that delivers a card, replacing the schedule-reminder relay."
+      },
+      "SCHEDULE_RELAY_PY": {
+        "type": "string",
+        "description": "Path of the schedule-reminder relay script."
+      },
+      "DAILY_HOTSPOTS_REMINDER_CMD": {
+        "type": "string",
+        "description": "Command of the schedule-reminder CLI used as the cross-day ledger."
+      },
+      "SCHEDULE_DB_PATH": {
+        "type": "string",
+        "description": "schedule-reminder database the ledger reads."
+      },
+      "DAILY_HOTSPOTS_RUN_ROOT": {
+        "type": "string",
+        "description": "Root of the temporary PRIVATE run workspaces."
+      },
+      "DAILY_HOTSPOTS_RUN_DIR": {
+        "type": "string",
+        "description": "Set by the wrapper: this run's workspace."
+      },
+      "DAILY_HOTSPOTS_HEALTH_REPORT": {
+        "type": "string",
+        "description": "Set by the wrapper: today's source-health report file."
+      },
+      "DAILY_HOTSPOTS_PYTHON": {
+        "type": "string",
+        "description": "Interpreter the wrappers use when -Python is not passed."
+      },
+      "DAILY_HOTSPOTS_RELAY": {
+        "type": "string",
+        "description": "Relay script the wrappers alert through."
+      },
+      "DAILY_HOTSPOTS_STREAM": {
+        "type": "string",
+        "description": "Agent Center stream the wrappers alert to."
+      },
+      "DAILY_HOTSPOTS_SKILLS_DIR": {
+        "type": "string",
+        "description": "Where sibling skills are installed, for the verify step; default: the skills directory of the Claude Code user configuration."
+      },
+      "CLAUDE_MACHINE_ROLE": {
+        "type": "string",
+        "description": "primary or secondary; only the primary runs the radar."
+      },
+      "CLAUDE_MACHINE_ID": {
+        "type": "string",
+        "description": "This machine's fixed id, stamped on run claims."
+      },
+      "SEC_USER_AGENT": {
+        "type": "string",
+        "description": "Contact User-Agent the collector sends to SEC full-text search."
+      }
+    },
+    "checks": [
+      "skills/daily-hotspots/scripts/config_checks.py:check_track_ids",
+      "skills/daily-hotspots/scripts/config_checks.py:check_unique_handles"
+    ],
+    "commands": {
+      "cli": "skills/daily-hotspots/scripts/config_cli.py"
+    }
+  },
+  "$defs": {
+    "watchlist": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Tracks, thresholds, lanes, delegation and delivery tuning. Absent keys take their defaults; guardrails only tighten.",
+      "properties": {
+        "tracks": {
+          "type": "array",
+          "default": [
+            {
+              "id": "ai-agents",
+              "label": "AI agents / dev tooling",
+              "weight": 1.3,
+              "keywords": [
+                "agent",
+                "agents",
+                "mcp",
+                "llm",
+                "rag",
+                "vibe coding",
+                "copilot",
+                "fine-tune",
+                "inference",
+                "prompt",
+                "vector",
+                "embedding"
+              ],
+              "enabled": true
+            },
+            {
+              "id": "dev-tools",
+              "label": "Developer tools",
+              "weight": 1.1,
+              "keywords": [
+                "sdk",
+                "cli",
+                "framework",
+                "devtool",
+                "ci",
+                "observability",
+                "database",
+                "api",
+                "open source",
+                "self-host"
+              ],
+              "enabled": true
+            },
+            {
+              "id": "saas-niche",
+              "label": "Vertical SaaS",
+              "weight": 1.0,
+              "keywords": [
+                "saas",
+                "workflow",
+                "automation",
+                "crm",
+                "billing",
+                "compliance",
+                "vertical",
+                "b2b"
+              ],
+              "enabled": true
+            },
+            {
+              "id": "fintech-crypto",
+              "label": "Fintech / Crypto",
+              "weight": 1.0,
+              "keywords": [
+                "defi",
+                "yield",
+                "stablecoin",
+                "onchain",
+                "wallet",
+                "payments",
+                "fintech",
+                "trading",
+                "tokeniz"
+              ],
+              "enabled": true
+            },
+            {
+              "id": "consumer-social",
+              "label": "Consumer / social",
+              "weight": 0.9,
+              "keywords": [
+                "creator",
+                "social",
+                "consumer",
+                "mobile app",
+                "community",
+                "marketplace"
+              ],
+              "enabled": true
+            },
+            {
+              "id": "hardware-iot",
+              "label": "Hardware / IoT",
+              "weight": 0.9,
+              "keywords": [
+                "hardware",
+                "iot",
+                "device",
+                "robot",
+                "sensor",
+                "wearable",
+                "edge"
+              ],
+              "enabled": true
+            },
+            {
+              "id": "unclassified",
+              "label": "Unclassified",
+              "weight": 1.0,
+              "keywords": [],
+              "enabled": true
+            }
+          ],
+          "minItems": 1,
+          "x-scope": "shared",
+          "items": {
+            "$ref": "#/$defs/track"
+          },
+          "description": "Opportunity tracks in priority order; a supplied list replaces the default list whole.",
+          "x-doc": "The first track is the classifier's fallback for a candidate that matches no keyword, so the shipped list ends with a keyword-free `unclassified` catch-all. Track ids must be unique."
+        },
+        "focus_topics": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "open-source replacing paid API",
+            "solo-founder-doable",
+            "underpriced arbitrage"
+          ],
+          "x-scope": "shared",
+          "description": "Themes that earn a focus bonus during classification."
+        },
+        "exclude": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "crypto pump",
+            "memecoin",
+            "mlm",
+            "nsfw",
+            "giveaway airdrop"
+          ],
+          "x-scope": "shared",
+          "description": "Phrases that exclude a candidate; the shipped phrases always stay, a supplied list only adds."
+        },
+        "machine_types": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "tool-saas",
+            "marketplace",
+            "media",
+            "service",
+            "hardware",
+            "arbitrage",
+            "oss-monetization"
+          ],
+          "x-scope": "shared",
+          "description": "Business-model labels a card may carry."
+        },
+        "scoring": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Scoring weights, thresholds and the learning knobs every run reads.",
+          "properties": {
+            "weights": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Supply-side dimension weights; they should sum to 1.",
+              "properties": {
+                "track_fit": {
+                  "type": "number",
+                  "default": 0.2,
+                  "x-scope": "shared",
+                  "description": "Weight of the track fit dimension.",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "timing": {
+                  "type": "number",
+                  "default": 0.25,
+                  "x-scope": "shared",
+                  "description": "Weight of the timing dimension.",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "feasibility": {
+                  "type": "number",
+                  "default": 0.2,
+                  "x-scope": "shared",
+                  "description": "Weight of the feasibility dimension.",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "competition": {
+                  "type": "number",
+                  "default": 0.15,
+                  "x-scope": "shared",
+                  "description": "Weight of the competition dimension.",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "executability": {
+                  "type": "number",
+                  "default": 0.2,
+                  "x-scope": "shared",
+                  "description": "Weight of the executability dimension.",
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              }
+            },
+            "demand_weights": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Dimension weights for demand cards, which judge durable pain rather than recency.",
+              "properties": {
+                "track_fit": {
+                  "type": "number",
+                  "default": 0.1,
+                  "x-scope": "shared",
+                  "description": "Weight of the track fit dimension.",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "timing": {
+                  "type": "number",
+                  "default": 0.1,
+                  "x-scope": "shared",
+                  "description": "Weight of the timing dimension.",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "feasibility": {
+                  "type": "number",
+                  "default": 0.25,
+                  "x-scope": "shared",
+                  "description": "Weight of the feasibility dimension.",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "competition": {
+                  "type": "number",
+                  "default": 0.3,
+                  "x-scope": "shared",
+                  "description": "Weight of the competition dimension.",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "executability": {
+                  "type": "number",
+                  "default": 0.25,
+                  "x-scope": "shared",
+                  "description": "Weight of the executability dimension.",
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              }
+            },
+            "crowdedness_mode": {
+              "type": "string",
+              "default": "dimension",
+              "x-scope": "shared",
+              "description": "How a demand card's crowdedness estimate enters the score: `dimension` blends it into competition, `penalty` multiplies the score, `off` ignores it.",
+              "enum": [
+                "dimension",
+                "penalty",
+                "off"
+              ]
+            },
+            "crowdedness_blend": {
+              "type": "number",
+              "default": 0.5,
+              "x-scope": "shared",
+              "description": "Share of the competition dimension taken from crowdedness in `dimension` mode.",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "crowdedness_penalty": {
+              "type": "number",
+              "default": 0.7,
+              "x-scope": "shared",
+              "description": "Score multiplier for a crowded demand card in `penalty` mode.",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "demand_freshness_mode": {
+              "type": "string",
+              "default": "neutral",
+              "x-scope": "shared",
+              "description": "`neutral` leaves demand recency to the judged timing dimension; `floor` replays the legacy freshness floor for calibration.",
+              "enum": [
+                "neutral",
+                "floor"
+              ]
+            },
+            "demand_freshness_floor": {
+              "type": "number",
+              "default": 0.6,
+              "x-scope": "shared",
+              "description": "Freshness floor for demand cards, read only in `floor` mode.",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "min_score_to_surface_demand": {
+              "type": "number",
+              "default": 60,
+              "x-scope": "shared",
+              "description": "Score a demand card must reach to surface; clamped into [min_score_to_archive, min_score_to_archive + max_demand_floor_premium].",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "demand_floor_premium": {
+              "type": "number",
+              "default": 5,
+              "x-scope": "shared",
+              "description": "Recomputed at load time as min_score_to_surface_demand minus min_score_to_archive; a stored value is replaced.",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "max_demand_floor_premium": {
+              "type": "number",
+              "default": 10,
+              "x-scope": "shared",
+              "description": "Widest allowed gap between the demand bar and the archive bar.",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "min_score_to_archive": {
+              "type": "number",
+              "default": 55,
+              "x-scope": "shared",
+              "description": "Lowest score that archives a card. A value below the shipped default is raised to it.",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "min_score_to_push": {
+              "type": "number",
+              "default": 70,
+              "x-scope": "shared",
+              "description": "Lowest score that can headline the daily push. A value below the shipped default is raised to it.",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "min_score_to_deepdive": {
+              "type": "number",
+              "default": 80,
+              "x-scope": "shared",
+              "description": "Lowest score eligible for a delegated deep dive.",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "max_origins_per_platform": {
+              "type": "integer",
+              "default": 2,
+              "x-scope": "shared",
+              "description": "How many origins one platform may contribute to the independent-source count; 0 disables the cap.",
+              "minimum": 0
+            },
+            "min_independent_sources": {
+              "type": "integer",
+              "default": 2,
+              "x-scope": "shared",
+              "description": "Distinct origins a card needs to count as corroborated. A value below the shipped default is raised to it.",
+              "minimum": 1
+            },
+            "freshness_half_life_h": {
+              "type": "number",
+              "default": 72,
+              "x-scope": "shared",
+              "description": "Hours for a supply signal's freshness to halve.",
+              "minimum": 1
+            },
+            "freshness_gravity": {
+              "type": "number",
+              "default": 1.8,
+              "x-scope": "shared",
+              "description": "Exponent of the freshness decay curve.",
+              "minimum": 0
+            },
+            "lifecycle_weights": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Score multiplier per lifecycle stage; an unknown stage is neutral.",
+              "properties": {
+                "emerging": {
+                  "type": "number",
+                  "default": 1.0,
+                  "x-scope": "shared",
+                  "description": "Multiplier for a emerging opportunity.",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "peak": {
+                  "type": "number",
+                  "default": 0.9,
+                  "x-scope": "shared",
+                  "description": "Multiplier for a peak opportunity.",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "declining": {
+                  "type": "number",
+                  "default": 0.75,
+                  "x-scope": "shared",
+                  "description": "Multiplier for a declining opportunity.",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "fading": {
+                  "type": "number",
+                  "default": 0.55,
+                  "x-scope": "shared",
+                  "description": "Multiplier for a fading opportunity.",
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              }
+            },
+            "weight_regression": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Gate that adjudicates a proposed weight change by re-ranking against the current weights.",
+              "properties": {
+                "max_tau": {
+                  "type": "number",
+                  "default": 0.25,
+                  "x-scope": "shared",
+                  "description": "Rank distance a change may cause and still pass on its own.",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "max_push_churn_frac": {
+                  "type": "number",
+                  "default": 0.2,
+                  "x-scope": "shared",
+                  "description": "Share of pushed cards a change may swap and still pass on its own.",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "catastrophic_tau": {
+                  "type": "number",
+                  "default": 0.6,
+                  "x-scope": "shared",
+                  "description": "Rank distance that blocks a change outright.",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "catastrophic_churn_frac": {
+                  "type": "number",
+                  "default": 0.5,
+                  "x-scope": "shared",
+                  "description": "Pushed-card churn that blocks a change outright.",
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              }
+            },
+            "bandit": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Track exploration bandit; each track is a Beta-Bernoulli arm learned from realized reward.",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "default": false,
+                  "x-scope": "shared",
+                  "description": "Persist and apply the bandit on every run; off keeps the static track weights. `run.py --bandit` turns it on for one run."
+                },
+                "prior_alpha": {
+                  "type": "number",
+                  "default": 1.0,
+                  "x-scope": "shared",
+                  "description": "Beta prior alpha of every arm.",
+                  "minimum": 0
+                },
+                "prior_beta": {
+                  "type": "number",
+                  "default": 1.0,
+                  "x-scope": "shared",
+                  "description": "Beta prior beta of every arm.",
+                  "minimum": 0
+                },
+                "explore_weight_lo": {
+                  "type": "number",
+                  "default": 0.5,
+                  "x-scope": "shared",
+                  "description": "Lowest exploration-adjusted track weight.",
+                  "minimum": 0
+                },
+                "explore_weight_hi": {
+                  "type": "number",
+                  "default": 1.5,
+                  "x-scope": "shared",
+                  "description": "Highest exploration-adjusted track weight.",
+                  "minimum": 0
+                },
+                "reward_pushed": {
+                  "type": "number",
+                  "default": 1.0,
+                  "x-scope": "shared",
+                  "description": "Reward of a pushed card.",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "reward_archived": {
+                  "type": "number",
+                  "default": 0.6,
+                  "x-scope": "shared",
+                  "description": "Reward of an archived card.",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "reward_blocked": {
+                  "type": "number",
+                  "default": 0.0,
+                  "x-scope": "shared",
+                  "description": "Reward of a blocked card.",
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              }
+            },
+            "dedup_cosine_threshold": {
+              "type": "number",
+              "default": 0.83,
+              "x-scope": "shared",
+              "description": "Cosine similarity at which two write-ups are the same opportunity.",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "dedup_simhash_hamming": {
+              "type": "integer",
+              "default": 3,
+              "x-scope": "shared",
+              "description": "SimHash Hamming distance at or below which two write-ups are the same opportunity.",
+              "minimum": 0,
+              "maximum": 64
+            },
+            "dedup_char_ngram_threshold": {
+              "type": "number",
+              "default": 0.1,
+              "x-scope": "shared",
+              "description": "Character n-gram Jaccard at which two write-ups match; the rung that works on CJK prose.",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "dedup_char_ngram_n": {
+              "type": "integer",
+              "default": 3,
+              "x-scope": "shared",
+              "description": "Character n-gram length of that rung.",
+              "minimum": 1,
+              "maximum": 8
+            },
+            "lookback_days": {
+              "type": "integer",
+              "default": 7,
+              "x-scope": "shared",
+              "description": "Days of ledger history the cross-day dedup compares against.",
+              "minimum": 1
+            },
+            "resurface_score_jump": {
+              "type": "number",
+              "default": 15,
+              "x-scope": "shared",
+              "description": "Score rise that lets a known opportunity resurface.",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "samples_cap": {
+              "type": "integer",
+              "default": 30,
+              "x-scope": "shared",
+              "description": "Evidence samples kept per card.",
+              "minimum": 1
+            },
+            "fading_quiet_days": {
+              "type": "integer",
+              "default": 5,
+              "x-scope": "shared",
+              "description": "Days without new evidence before an opportunity reads as fading.",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "weights",
+            "demand_weights",
+            "lifecycle_weights",
+            "weight_regression",
+            "bandit"
+          ]
+        },
+        "sources": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Collection lanes. A lane's key is the join key to its parser and health control, so it is spelled exactly as here.",
+          "properties": {
+            "trustpilot": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Trustpilot 1 and 2 star reviews through Firecrawl; verbatim pain with dollar figures.",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "default": false,
+                  "x-scope": "shared",
+                  "description": "Collect this lane on every run."
+                },
+                "weight": {
+                  "type": "number",
+                  "default": 1.2,
+                  "x-scope": "shared",
+                  "description": "Lane weight folded into a signal's score.",
+                  "minimum": 0
+                },
+                "side": {
+                  "type": "string",
+                  "default": "demand",
+                  "x-scope": "shared",
+                  "description": "Which column the lane feeds.",
+                  "enum": [
+                    "demand",
+                    "supply"
+                  ]
+                },
+                "fetch": {
+                  "type": "string",
+                  "default": "firecrawl-v2-scrape",
+                  "x-scope": "shared",
+                  "description": "Route the collector uses."
+                },
+                "requires_credential": {
+                  "type": "string",
+                  "default": "FIRECRAWL_API_KEY",
+                  "x-scope": "shared",
+                  "description": "Name of the environment variable that holds the Firecrawl key; the value is never read from config."
+                },
+                "endpoint": {
+                  "type": "string",
+                  "default": "https://api.firecrawl.dev/v2/scrape",
+                  "x-scope": "shared",
+                  "description": "Firecrawl scrape endpoint."
+                },
+                "proxy": {
+                  "type": "string",
+                  "default": "stealth",
+                  "x-scope": "shared",
+                  "description": "Firecrawl proxy mode; without stealth about half the calls hit a block page."
+                },
+                "url_template": {
+                  "type": "string",
+                  "default": "https://www.trustpilot.com/review/{domain}?stars=1&stars=2",
+                  "x-scope": "shared",
+                  "description": "Review page template; {domain} is the business unit."
+                },
+                "block_signature": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "description": "Shape of a block page, which counts as down, never as an empty result.",
+                  "properties": {
+                    "contains": {
+                      "type": "string",
+                      "default": "Verifying your connection",
+                      "x-scope": "shared",
+                      "description": "Text a block page contains."
+                    },
+                    "byte_range": {
+                      "type": "array",
+                      "default": [
+                        153,
+                        170
+                      ],
+                      "minItems": 2,
+                      "maxItems": 2,
+                      "items": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "x-scope": "shared",
+                      "description": "Smallest and largest body size of a block page, in bytes."
+                    }
+                  }
+                },
+                "health": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "default": null,
+                  "x-scope": "shared",
+                  "description": "Health probe spec that replaces the built-in control joined by lane name; null uses the built-in control."
+                }
+              },
+              "x-doc": "Off by default because it is the one demand lane that needs a key. One Firecrawl credit per business unit per run, plus one per control probe.",
+              "required": [
+                "block_signature"
+              ]
+            },
+            "appstore-rss": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Apple App Store customer reviews RSS; keyless.",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "default": false,
+                  "x-scope": "shared",
+                  "description": "Collect this lane on every run."
+                },
+                "weight": {
+                  "type": "number",
+                  "default": 1.1,
+                  "x-scope": "shared",
+                  "description": "Lane weight folded into a signal's score.",
+                  "minimum": 0
+                },
+                "side": {
+                  "type": "string",
+                  "default": "demand",
+                  "x-scope": "shared",
+                  "description": "Which column the lane feeds.",
+                  "enum": [
+                    "demand",
+                    "supply"
+                  ]
+                },
+                "fetch": {
+                  "type": "string",
+                  "default": "https",
+                  "x-scope": "shared",
+                  "description": "Route the collector uses."
+                },
+                "url_template": {
+                  "type": "string",
+                  "default": "https://itunes.apple.com/us/rss/customerreviews/page={page}/id={track_id}/sortby=mostrecent/json",
+                  "x-scope": "shared",
+                  "description": "Review feed template; {page} and {track_id}."
+                },
+                "lookup_template": {
+                  "type": "string",
+                  "default": "https://itunes.apple.com/search?term={name}&entity=software&country=us",
+                  "x-scope": "shared",
+                  "description": "App lookup template; {name}."
+                },
+                "max_pages": {
+                  "type": "integer",
+                  "default": 10,
+                  "x-scope": "shared",
+                  "description": "Pages read per app; page 11 returns HTTP 400, so a full read reports cap_reached.",
+                  "minimum": 1,
+                  "maximum": 10
+                },
+                "reviews_per_page": {
+                  "type": "integer",
+                  "default": 50,
+                  "x-scope": "shared",
+                  "description": "Reviews per feed page.",
+                  "minimum": 1
+                },
+                "health": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "default": null,
+                  "x-scope": "shared",
+                  "description": "Health probe spec that replaces the built-in control joined by lane name; null uses the built-in control."
+                }
+              }
+            },
+            "sec-edgar-fts": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "SEC EDGAR full-text search for pain phrases in filings.",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "default": true,
+                  "x-scope": "shared",
+                  "description": "Collect this lane on every run."
+                },
+                "weight": {
+                  "type": "number",
+                  "default": 1.0,
+                  "x-scope": "shared",
+                  "description": "Lane weight folded into a signal's score.",
+                  "minimum": 0
+                },
+                "side": {
+                  "type": "string",
+                  "default": "demand",
+                  "x-scope": "shared",
+                  "description": "Which column the lane feeds.",
+                  "enum": [
+                    "demand",
+                    "supply"
+                  ]
+                },
+                "fetch": {
+                  "type": "string",
+                  "default": "https",
+                  "x-scope": "shared",
+                  "description": "Route the collector uses."
+                },
+                "url_template": {
+                  "type": "string",
+                  "default": "https://efts.sec.gov/LATEST/search-index?q={phrase}&forms={forms}",
+                  "x-scope": "shared",
+                  "description": "Search template; {phrase} and {forms}."
+                },
+                "default_forms": {
+                  "type": "string",
+                  "default": "8-K",
+                  "x-scope": "shared",
+                  "description": "Form types searched."
+                },
+                "user_agent_required": {
+                  "type": "boolean",
+                  "default": true,
+                  "x-scope": "shared",
+                  "description": "SEC rejects requests without a contact User-Agent; the collector reads it from SEC_USER_AGENT."
+                },
+                "pain_phrases": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "default": [
+                    "material weakness",
+                    "manual",
+                    "labor shortage"
+                  ],
+                  "x-scope": "shared",
+                  "description": "Phrases searched on every run."
+                },
+                "health": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "default": null,
+                  "x-scope": "shared",
+                  "description": "Health probe spec that replaces the built-in control joined by lane name; null uses the built-in control."
+                }
+              }
+            },
+            "federal-register": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Federal Register significant rules.",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "default": true,
+                  "x-scope": "shared",
+                  "description": "Collect this lane on every run."
+                },
+                "weight": {
+                  "type": "number",
+                  "default": 1.0,
+                  "x-scope": "shared",
+                  "description": "Lane weight folded into a signal's score.",
+                  "minimum": 0
+                },
+                "side": {
+                  "type": "string",
+                  "default": "demand",
+                  "x-scope": "shared",
+                  "description": "Which column the lane feeds.",
+                  "enum": [
+                    "demand",
+                    "supply"
+                  ]
+                },
+                "fetch": {
+                  "type": "string",
+                  "default": "https",
+                  "x-scope": "shared",
+                  "description": "Route the collector uses."
+                },
+                "url_template": {
+                  "type": "string",
+                  "default": "https://www.federalregister.gov/api/v1/documents.json",
+                  "x-scope": "shared",
+                  "description": "Documents endpoint."
+                },
+                "query": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "description": "Query parameters sent with every request.",
+                  "properties": {
+                    "conditions[type][]": {
+                      "type": "string",
+                      "default": "RULE",
+                      "x-scope": "shared",
+                      "description": "Document type."
+                    },
+                    "conditions[significant]": {
+                      "type": "string",
+                      "default": "1",
+                      "x-scope": "shared",
+                      "description": "1 keeps significant rules only."
+                    },
+                    "order": {
+                      "type": "string",
+                      "default": "newest",
+                      "x-scope": "shared",
+                      "description": "Sort order."
+                    },
+                    "per_page": {
+                      "type": "integer",
+                      "default": 20,
+                      "x-scope": "shared",
+                      "description": "Documents per request.",
+                      "minimum": 1
+                    }
+                  }
+                },
+                "health": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "default": null,
+                  "x-scope": "shared",
+                  "description": "Health probe spec that replaces the built-in control joined by lane name; null uses the built-in control."
+                }
+              },
+              "required": [
+                "query"
+              ]
+            },
+            "usaspending": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "USAspending awards search.",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "default": true,
+                  "x-scope": "shared",
+                  "description": "Collect this lane on every run."
+                },
+                "weight": {
+                  "type": "number",
+                  "default": 0.9,
+                  "x-scope": "shared",
+                  "description": "Lane weight folded into a signal's score.",
+                  "minimum": 0
+                },
+                "side": {
+                  "type": "string",
+                  "default": "demand",
+                  "x-scope": "shared",
+                  "description": "Which column the lane feeds.",
+                  "enum": [
+                    "demand",
+                    "supply"
+                  ]
+                },
+                "fetch": {
+                  "type": "string",
+                  "default": "https-post",
+                  "x-scope": "shared",
+                  "description": "Route the collector uses."
+                },
+                "endpoint": {
+                  "type": "string",
+                  "default": "https://api.usaspending.gov/api/v2/search/spending_by_award/",
+                  "x-scope": "shared",
+                  "description": "Awards search endpoint."
+                },
+                "health": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "default": null,
+                  "x-scope": "shared",
+                  "description": "Health probe spec that replaces the built-in control joined by lane name; null uses the built-in control."
+                }
+              }
+            },
+            "the-muse": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "The Muse public jobs API.",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "default": true,
+                  "x-scope": "shared",
+                  "description": "Collect this lane on every run."
+                },
+                "weight": {
+                  "type": "number",
+                  "default": 0.9,
+                  "x-scope": "shared",
+                  "description": "Lane weight folded into a signal's score.",
+                  "minimum": 0
+                },
+                "side": {
+                  "type": "string",
+                  "default": "demand",
+                  "x-scope": "shared",
+                  "description": "Which column the lane feeds.",
+                  "enum": [
+                    "demand",
+                    "supply"
+                  ]
+                },
+                "fetch": {
+                  "type": "string",
+                  "default": "https",
+                  "x-scope": "shared",
+                  "description": "Route the collector uses."
+                },
+                "url_template": {
+                  "type": "string",
+                  "default": "https://www.themuse.com/api/public/jobs?page={page}",
+                  "x-scope": "shared",
+                  "description": "Jobs endpoint; {page}."
+                },
+                "health": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "default": null,
+                  "x-scope": "shared",
+                  "description": "Health probe spec that replaces the built-in control joined by lane name; null uses the built-in control."
+                }
+              }
+            },
+            "brightdata": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Bright Data as a fetcher for other lanes; quarantined because it fails open.",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "default": false,
+                  "x-scope": "shared",
+                  "description": "Collect this lane on every run."
+                },
+                "role": {
+                  "type": "string",
+                  "default": "fetcher",
+                  "x-scope": "shared",
+                  "description": "What the row describes; a fetcher is not a lane."
+                },
+                "suspect_since": {
+                  "type": "string",
+                  "default": "2026-08-27",
+                  "x-scope": "shared",
+                  "description": "Date the fetcher was found failing open."
+                },
+                "health": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "default": null,
+                  "x-scope": "shared",
+                  "description": "Health probe spec that replaces the built-in control joined by lane name; null uses the built-in control."
+                }
+              },
+              "x-doc": "On 2026-08-27 scrape_as_markdown on https://example.com returned an empty block and search_engine returned no results, both without an error."
+            },
+            "gdelt": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "GDELT news lane.",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "default": false,
+                  "x-scope": "shared",
+                  "description": "Collect this lane on every run."
+                },
+                "weight": {
+                  "type": "number",
+                  "default": 1.0,
+                  "x-scope": "shared",
+                  "description": "Lane weight folded into a signal's score.",
+                  "minimum": 0
+                },
+                "health": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "default": null,
+                  "x-scope": "shared",
+                  "description": "Health probe spec that replaces the built-in control joined by lane name; null uses the built-in control."
+                }
+              }
+            },
+            "hackernews": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Hacker News lane.",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "default": false,
+                  "x-scope": "shared",
+                  "description": "Collect this lane on every run."
+                },
+                "weight": {
+                  "type": "number",
+                  "default": 1.0,
+                  "x-scope": "shared",
+                  "description": "Lane weight folded into a signal's score.",
+                  "minimum": 0
+                },
+                "health": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "default": null,
+                  "x-scope": "shared",
+                  "description": "Health probe spec that replaces the built-in control joined by lane name; null uses the built-in control."
+                }
+              }
+            },
+            "reddit": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Reddit lane through the arctic-shift search API.",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "default": false,
+                  "x-scope": "shared",
+                  "description": "Collect this lane on every run."
+                },
+                "weight": {
+                  "type": "number",
+                  "default": 1.0,
+                  "x-scope": "shared",
+                  "description": "Lane weight folded into a signal's score.",
+                  "minimum": 0
+                },
+                "fetch": {
+                  "type": "string",
+                  "default": "arctic-shift",
+                  "x-scope": "shared",
+                  "description": "Route the collector uses to reach Reddit."
+                },
+                "api": {
+                  "type": "string",
+                  "default": "https://arctic-shift.photon-reddit.com/api/posts/search",
+                  "x-scope": "shared",
+                  "description": "Search endpoint."
+                },
+                "subreddits": {
+                  "type": "array",
+                  "default": [],
+                  "x-scope": "shared",
+                  "items": {
+                    "$ref": "#/$defs/subreddit"
+                  },
+                  "description": "Subreddits searched on every run, each with its weight."
+                },
+                "window_age_hours": {
+                  "type": "array",
+                  "default": [
+                    3,
+                    30
+                  ],
+                  "minItems": 2,
+                  "maxItems": 2,
+                  "x-scope": "shared",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "description": "Youngest and oldest post age, in hours, that a run keeps."
+                },
+                "limit_per_sub": {
+                  "type": "integer",
+                  "default": 25,
+                  "x-scope": "shared",
+                  "description": "Posts fetched per subreddit.",
+                  "minimum": 1
+                },
+                "drop_homoglyph": {
+                  "type": "boolean",
+                  "default": true,
+                  "x-scope": "shared",
+                  "description": "Drop titles that use look-alike characters."
+                },
+                "drop_removed": {
+                  "type": "boolean",
+                  "default": true,
+                  "x-scope": "shared",
+                  "description": "Drop removed or deleted posts."
+                },
+                "dedup_by": {
+                  "type": "string",
+                  "default": "author+title",
+                  "x-scope": "shared",
+                  "description": "Key that collapses reposts."
+                },
+                "health": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "default": null,
+                  "x-scope": "shared",
+                  "description": "Health probe spec that replaces the built-in control joined by lane name; null uses the built-in control."
+                }
+              }
+            },
+            "twitterapi": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "X lane: the roster's account pulls plus open keyword search.",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "default": false,
+                  "x-scope": "shared",
+                  "description": "Collect this lane on every run."
+                },
+                "weight": {
+                  "type": "number",
+                  "default": 1.0,
+                  "x-scope": "shared",
+                  "description": "Lane weight folded into a signal's score.",
+                  "minimum": 0
+                },
+                "min_faves_rostered": {
+                  "type": "integer",
+                  "default": 0,
+                  "x-scope": "shared",
+                  "description": "Faves floor of a rostered pull; capped at the keyword floor 500 and at yield.pre_viral_faves_threshold when that is lower.",
+                  "minimum": 0
+                },
+                "max_handles_per_run": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "default": null,
+                  "minimum": 1,
+                  "x-scope": "shared",
+                  "description": "Most rostered handles pulled per run, in rotation; null pulls every enabled tier-1 handle."
+                },
+                "health": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "default": null,
+                  "x-scope": "shared",
+                  "description": "Health probe spec that replaces the built-in control joined by lane name; null uses the built-in control."
+                }
+              }
+            },
+            "linux.do": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "linux.do community lane.",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "default": false,
+                  "x-scope": "shared",
+                  "description": "Collect this lane on every run."
+                },
+                "weight": {
+                  "type": "number",
+                  "default": 1.0,
+                  "x-scope": "shared",
+                  "description": "Lane weight folded into a signal's score.",
+                  "minimum": 0
+                },
+                "fetch": {
+                  "type": "string",
+                  "default": "brightdata",
+                  "x-scope": "shared",
+                  "description": "Route the collector uses to reach the lane."
+                },
+                "routes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "default": [
+                    "/latest.rss",
+                    "/top.rss?period=daily"
+                  ],
+                  "x-scope": "shared",
+                  "description": "Feed paths collected on every run."
+                },
+                "keep_categories": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "default": [],
+                  "x-scope": "shared",
+                  "description": "Categories kept regardless of keywords."
+                },
+                "keep_nodes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "default": [],
+                  "x-scope": "shared",
+                  "description": "Nodes kept regardless of keywords; read before keep_categories."
+                },
+                "drop_categories": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "default": [],
+                  "x-scope": "shared",
+                  "description": "Categories always dropped."
+                },
+                "drop_nodes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "default": [],
+                  "x-scope": "shared",
+                  "description": "Nodes always dropped; read before drop_categories."
+                },
+                "keep_keywords": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "default": [],
+                  "x-scope": "shared",
+                  "description": "Title or body keywords that keep an item."
+                },
+                "drop_keywords": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "default": [],
+                  "x-scope": "shared",
+                  "description": "Keywords that drop an item even when it was kept."
+                },
+                "health": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "default": null,
+                  "x-scope": "shared",
+                  "description": "Health probe spec that replaces the built-in control joined by lane name; null uses the built-in control."
+                }
+              }
+            },
+            "v2ex": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "V2EX community lane.",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "default": false,
+                  "x-scope": "shared",
+                  "description": "Collect this lane on every run."
+                },
+                "weight": {
+                  "type": "number",
+                  "default": 1.0,
+                  "x-scope": "shared",
+                  "description": "Lane weight folded into a signal's score.",
+                  "minimum": 0
+                },
+                "fetch": {
+                  "type": "string",
+                  "default": "webfetch",
+                  "x-scope": "shared",
+                  "description": "Route the collector uses to reach the lane."
+                },
+                "routes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "default": [
+                    "/api/topics/hot.json",
+                    "/api/topics/latest.json"
+                  ],
+                  "x-scope": "shared",
+                  "description": "Feed paths collected on every run."
+                },
+                "keep_categories": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "default": [],
+                  "x-scope": "shared",
+                  "description": "Categories kept regardless of keywords."
+                },
+                "keep_nodes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "default": [],
+                  "x-scope": "shared",
+                  "description": "Nodes kept regardless of keywords; read before keep_categories."
+                },
+                "drop_categories": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "default": [],
+                  "x-scope": "shared",
+                  "description": "Categories always dropped."
+                },
+                "drop_nodes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "default": [],
+                  "x-scope": "shared",
+                  "description": "Nodes always dropped; read before drop_categories."
+                },
+                "keep_keywords": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "default": [],
+                  "x-scope": "shared",
+                  "description": "Title or body keywords that keep an item."
+                },
+                "drop_keywords": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "default": [],
+                  "x-scope": "shared",
+                  "description": "Keywords that drop an item even when it was kept."
+                },
+                "health": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "default": null,
+                  "x-scope": "shared",
+                  "description": "Health probe spec that replaces the built-in control joined by lane name; null uses the built-in control."
+                }
+              }
+            },
+            "cn-feeds": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Chinese RSS feeds lane.",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "default": false,
+                  "x-scope": "shared",
+                  "description": "Collect this lane on every run."
+                },
+                "weight": {
+                  "type": "number",
+                  "default": 1.0,
+                  "x-scope": "shared",
+                  "description": "Lane weight folded into a signal's score.",
+                  "minimum": 0
+                },
+                "fetch": {
+                  "type": "string",
+                  "default": "webfetch",
+                  "x-scope": "shared",
+                  "description": "Route the collector uses to reach the feeds."
+                },
+                "feeds": {
+                  "type": "array",
+                  "default": [],
+                  "x-scope": "shared",
+                  "items": {
+                    "$ref": "#/$defs/feed"
+                  },
+                  "description": "RSS feeds collected on every run."
+                },
+                "health": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "default": null,
+                  "x-scope": "shared",
+                  "description": "Health probe spec that replaces the built-in control joined by lane name; null uses the built-in control."
+                }
+              }
+            },
+            "product-hunt": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Product Hunt lane.",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "default": false,
+                  "x-scope": "shared",
+                  "description": "Collect this lane on every run."
+                },
+                "weight": {
+                  "type": "number",
+                  "default": 1.0,
+                  "x-scope": "shared",
+                  "description": "Lane weight folded into a signal's score.",
+                  "minimum": 0
+                },
+                "health": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "default": null,
+                  "x-scope": "shared",
+                  "description": "Health probe spec that replaces the built-in control joined by lane name; null uses the built-in control."
+                }
+              }
+            },
+            "arxiv": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "arXiv lane.",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "default": false,
+                  "x-scope": "shared",
+                  "description": "Collect this lane on every run."
+                },
+                "weight": {
+                  "type": "number",
+                  "default": 1.0,
+                  "x-scope": "shared",
+                  "description": "Lane weight folded into a signal's score.",
+                  "minimum": 0
+                },
+                "health": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "default": null,
+                  "x-scope": "shared",
+                  "description": "Health probe spec that replaces the built-in control joined by lane name; null uses the built-in control."
+                }
+              }
+            },
+            "google-news-trends": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Google News trends lane.",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "default": false,
+                  "x-scope": "shared",
+                  "description": "Collect this lane on every run."
+                },
+                "weight": {
+                  "type": "number",
+                  "default": 1.0,
+                  "x-scope": "shared",
+                  "description": "Lane weight folded into a signal's score.",
+                  "minimum": 0
+                },
+                "health": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "default": null,
+                  "x-scope": "shared",
+                  "description": "Health probe spec that replaces the built-in control joined by lane name; null uses the built-in control."
+                }
+              }
+            },
+            "duckduckgo": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "DuckDuckGo lane; its server hangs, so keep it off.",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "default": false,
+                  "x-scope": "shared",
+                  "description": "Collect this lane on every run."
+                },
+                "weight": {
+                  "type": "number",
+                  "default": 1.0,
+                  "x-scope": "shared",
+                  "description": "Lane weight folded into a signal's score.",
+                  "minimum": 0
+                },
+                "health": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "default": null,
+                  "x-scope": "shared",
+                  "description": "Health probe spec that replaces the built-in control joined by lane name; null uses the built-in control."
+                }
+              }
+            }
+          },
+          "required": [
+            "trustpilot",
+            "appstore-rss",
+            "sec-edgar-fts",
+            "federal-register",
+            "usaspending",
+            "the-muse",
+            "brightdata",
+            "gdelt",
+            "hackernews",
+            "reddit",
+            "twitterapi",
+            "linux.do",
+            "v2ex",
+            "cn-feeds",
+            "product-hunt",
+            "arxiv",
+            "google-news-trends",
+            "duckduckgo"
+          ]
+        },
+        "community_pulse": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Track 2: single-origin community signals shown as a labelled rumor list, never scored.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": true,
+              "x-scope": "shared",
+              "description": "Render the community pulse section."
+            },
+            "max_per_day": {
+              "type": "integer",
+              "default": 8,
+              "x-scope": "shared",
+              "description": "Most pulse items per digest.",
+              "minimum": 0
+            },
+            "label": {
+              "type": "string",
+              "default": "⚠️ 单源未验证 · 社区小道消息",
+              "x-scope": "shared",
+              "description": "Heading of the pulse section."
+            },
+            "community_sources": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "default": [
+                "linux.do",
+                "v2ex",
+                "cn-feeds",
+                "qbitai"
+              ],
+              "x-scope": "shared",
+              "description": "Origin labels that qualify a single-origin signal; an empty list uses the shipped set."
+            },
+            "max_age_hours": {
+              "type": "number",
+              "default": 72.0,
+              "x-scope": "shared",
+              "description": "Oldest signal, in hours, that may surface as a pulse item.",
+              "minimum": 0
+            },
+            "dedup_retention_days": {
+              "type": "number",
+              "default": 14,
+              "x-scope": "shared",
+              "description": "Days a shown pulse item is remembered so it is not shown again.",
+              "minimum": 0
+            }
+          }
+        },
+        "yield": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Signal-yield engine: reversible auto-prune of dead roster handles and the propose-add queue.",
+          "properties": {
+            "window_days": {
+              "type": "integer",
+              "default": 30,
+              "x-scope": "shared",
+              "description": "Rolling window of the yield ratio; floored at max(30, 7 x prune_after_weeks).",
+              "minimum": 1
+            },
+            "floor": {
+              "type": "number",
+              "default": 0,
+              "x-scope": "shared",
+              "description": "Weekly contributions still counted as dead; capped at the shipped 0.",
+              "minimum": 0
+            },
+            "prune_after_weeks": {
+              "type": "integer",
+              "default": 2,
+              "x-scope": "shared",
+              "description": "Consecutive fully observed dead weeks before a prune; floored at the shipped 2.",
+              "minimum": 1
+            },
+            "min_history_days": {
+              "type": "integer",
+              "default": 7,
+              "x-scope": "shared",
+              "description": "Days of real history before pruning; report-only until then. Floored at the shipped 7.",
+              "minimum": 0
+            },
+            "propose_add_min_count": {
+              "type": "integer",
+              "default": 2,
+              "x-scope": "shared",
+              "description": "Distinct records before a non-roster handle is proposed.",
+              "minimum": 1
+            },
+            "pre_viral_faves_threshold": {
+              "type": "integer",
+              "default": 500,
+              "x-scope": "shared",
+              "description": "Faves floor a rostered pull is meant to catch posts under.",
+              "minimum": 0
+            },
+            "noisy_pull_min": {
+              "type": "integer",
+              "default": 10,
+              "x-scope": "shared",
+              "description": "Pulls before a low-yield handle gets a suggested topic filter.",
+              "minimum": 0
+            },
+            "noisy_yield_max": {
+              "type": "number",
+              "default": 0.1,
+              "x-scope": "shared",
+              "description": "Yield below which a busy handle gets a suggested topic filter.",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "min_observed_days_per_week": {
+              "type": "integer",
+              "default": 0,
+              "x-scope": "shared",
+              "description": "Pulled days a week needs to count as fully observed; 0 uses only the relative bar.",
+              "minimum": 0,
+              "maximum": 7
+            }
+          }
+        },
+        "delegation": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Tier-1 deep dives the collector may delegate; gated in reference/delegation.md.",
+          "properties": {
+            "market-intel": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Commercial deep dives through market-intel.",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "default": true,
+                  "x-scope": "shared",
+                  "description": "Allow delegation to market-intel."
+                },
+                "scale": {
+                  "type": "string",
+                  "default": "standard",
+                  "x-scope": "shared",
+                  "description": "Depth requested from market-intel; reserve deep for a rare flagship.",
+                  "enum": [
+                    "standard",
+                    "deep"
+                  ]
+                },
+                "daily_cap": {
+                  "type": "integer",
+                  "default": 4,
+                  "x-scope": "shared",
+                  "description": "Most deep dives per day; overflow waits for the next day.",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "required": [
+            "market-intel"
+          ]
+        },
+        "push": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Daily delivery.",
+          "properties": {
+            "max_per_day": {
+              "type": "integer",
+              "default": 5,
+              "x-scope": "per-user",
+              "description": "Most headlines in the daily push.",
+              "minimum": 0
+            }
+          }
+        }
+      },
+      "required": [
+        "scoring",
+        "sources",
+        "community_pulse",
+        "yield",
+        "delegation",
+        "push"
+      ]
+    },
+    "roster": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The curated X accounts pulled by identity, so a founder's post surfaces before it goes viral.",
+      "properties": {
+        "entries": {
+          "type": "array",
+          "default": [],
+          "x-scope": "shared",
+          "items": {
+            "$ref": "#/$defs/roster_entry"
+          },
+          "description": "Rostered accounts in pull order; handles are unique, ignoring case."
+        }
+      }
+    },
+    "track": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "label",
+        "weight",
+        "keywords"
+      ],
+      "description": "One opportunity track.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "x-scope": "shared",
+          "examples": [
+            "example-track"
+          ],
+          "description": "Stable track id stored on every card."
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "x-scope": "shared",
+          "examples": [
+            "Example track"
+          ],
+          "description": "Display name."
+        },
+        "weight": {
+          "type": "number",
+          "minimum": 0,
+          "x-scope": "shared",
+          "examples": [
+            1.0
+          ],
+          "description": "Track weight folded into the score."
+        },
+        "keywords": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "x-scope": "shared",
+          "examples": [
+            [
+              "example"
+            ]
+          ],
+          "description": "Keywords that classify a candidate into this track; empty for a catch-all."
+        },
+        "enabled": {
+          "type": "boolean",
+          "default": true,
+          "x-scope": "shared",
+          "description": "Classify into this track."
+        }
+      }
+    },
+    "subreddit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sub"
+      ],
+      "description": "One subreddit.",
+      "properties": {
+        "sub": {
+          "type": "string",
+          "minLength": 1,
+          "x-scope": "shared",
+          "examples": [
+            "examplesub"
+          ],
+          "description": "Subreddit name without r/."
+        },
+        "weight": {
+          "type": "number",
+          "default": 1.0,
+          "x-scope": "shared",
+          "description": "Weight of this subreddit's posts.",
+          "minimum": 0
+        }
+      }
+    },
+    "feed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "url"
+      ],
+      "description": "One RSS feed.",
+      "properties": {
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "x-scope": "shared",
+          "examples": [
+            "examplefeed"
+          ],
+          "description": "Origin label stamped on the feed's signals."
+        },
+        "url": {
+          "type": "string",
+          "minLength": 1,
+          "x-scope": "shared",
+          "examples": [
+            "https://example.com/feed"
+          ],
+          "description": "Feed URL."
+        },
+        "label": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null,
+          "x-scope": "shared",
+          "description": "Display name; null shows the source label."
+        }
+      }
+    },
+    "roster_entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "handle",
+        "track",
+        "tier",
+        "enabled",
+        "added_at",
+        "provenance"
+      ],
+      "description": "One rostered X account.",
+      "properties": {
+        "handle": {
+          "type": "string",
+          "pattern": "^@?[A-Za-z0-9_]{1,15}$",
+          "x-scope": "shared",
+          "examples": [
+            "example_user"
+          ],
+          "description": "X handle, 1 to 15 letters, digits or underscores; a leading @ is dropped."
+        },
+        "track": {
+          "type": "string",
+          "minLength": 1,
+          "x-scope": "shared",
+          "examples": [
+            "example-track"
+          ],
+          "description": "Track the account's posts are filed under."
+        },
+        "tier": {
+          "type": "integer",
+          "enum": [
+            1,
+            2
+          ],
+          "x-scope": "shared",
+          "examples": [
+            1
+          ],
+          "description": "1 is pulled every run; 2 is held in reserve."
+        },
+        "enabled": {
+          "type": "boolean",
+          "x-scope": "shared",
+          "examples": [
+            true
+          ],
+          "description": "Owner intent to pull this account. The yield engine's reversible prunes live in DATA, never here."
+        },
+        "added_at": {
+          "type": "string",
+          "minLength": 1,
+          "format": "date-time",
+          "x-scope": "shared",
+          "examples": [
+            "2000-01-01T00:00:00Z"
+          ],
+          "description": "When the account was added."
+        },
+        "provenance": {
+          "type": "string",
+          "enum": [
+            "seed",
+            "approved"
+          ],
+          "x-scope": "shared",
+          "examples": [
+            "seed"
+          ],
+          "description": "`seed` for the initial list, `approved` for an accepted proposal."
+        },
+        "topic_filter": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null,
+          "minLength": 1,
+          "x-scope": "shared",
+          "description": "Search filter appended to this account's pull; null pulls everything."
+        },
+        "notes": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null,
+          "minLength": 1,
+          "x-scope": "shared",
+          "description": "Why the account is on the list, or why it was turned off; null for none."
+        }
+      }
+    }
+  }
+}

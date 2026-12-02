@@ -586,7 +586,8 @@ try {
             "'$(Join-Path $script:runDir 'sources.json')' and get the origin-tagged signals with " +
             "'$runpy' --sources <that file> --run-id '$script:runId' --dry-run. Always pass --dry-run: " +
             "durable writes belong to the parent, which records the denominator from that file after " +
-            "you finish. Config: '$ConfigDir'. " +
+            "you finish. Config: '$ConfigDir'; read the effective configuration with " +
+            "'$(Join-Path $PSScriptRoot 'config_cli.py')' show, never the raw files, which hold only overrides. " +
             "Write all run files under '$script:runDir'; this is the temporary PRIVATE run workspace. Finish by writing candidates.json " +
             "there using the candidate schema accepted by run.py. Do not run run.py --in, write " +
             "the reminder ledger, send messages, publish, or commit: the parent runs the deterministic " +
@@ -729,7 +730,7 @@ sys.exit(0 if r else 1)
       Write-Log "verify: today's digest artifact is present and non-empty; process() finished"
     } elseif ('collected-no-digest' -eq $pipelineState) {
       Write-Loud "VERIFY FAILED: today's pulls-log lines are present but NO digest was written, so collection began and process() never finished. Look at the time limit and at process(), not at the transport."
-      Notify-Abort "collection ran but produced NO digest for today (pulls-log lines present, archive/digests/<yyyy>/<date>.md missing; see $log)"
+      Notify-Abort "collection ran but produced NO digest for today (pulls-log lines present, data/archive/digests/<yyyy>/<date>.md missing; see $log)"
       $rc = $script:RC_COLLECTED_NO_DIGEST
     } elseif ('never-collected' -eq $pipelineState) {
       Write-Loud "VERIFY FAILED: the transport reported success and the pipeline left NO trace at all: no digest for today and no pulls-log line either. Nothing was collected and there is nothing to archive. Look at the transport."

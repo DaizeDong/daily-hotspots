@@ -39,8 +39,8 @@ must not pretend to. Comparing only the two LEADING entities, which is what it u
 false-merged on a generic leading token and false-split on a framing prefix.
 
 Two new knobs, `dedup_char_ngram_threshold` (0.10) and `dedup_char_ngram_n` (3), are read from
-`cfg["scoring"]` with module-level defaults in `dedup.py`, so a `watchlist.json` override works
-today even though they are not yet in `lib.DEFAULT_CONFIG`.
+`cfg["scoring"]` with module-level defaults in `dedup.py`, so a `config/watchlist.json` override works
+and every knob has its default in `config.schema.json`.
 
 ## The compare window actually expires now
 

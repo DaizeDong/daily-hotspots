@@ -141,7 +141,7 @@ def commit(record, confirmed, roster_path, dry_run=False):
         if not selected:
             result['status'] = 'no_roster_batch'
         return result
-    current, error = rt._read_roster_file(Path(roster_path))
+    current, error = rt.read_roster(roster_path)
     if error is not None:
         raise ValueError('cannot commit rotation to an unreadable roster: '+error)
     runs = current.get('rotation_runs', {})

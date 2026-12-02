@@ -41,14 +41,14 @@ NEW, SUPPRESS, RESURFACE = "NEW", "SUPPRESS", "RESURFACE"
 SINGLETON_PREFIX = "daily-hotspots:"
 
 # Fallback window bounds, used ONLY when the loaded config carries neither key. load_config()
-# normally supplies both from lib.DEFAULT_CONFIG["scoring"]; when it does not, the value used is
+# normally supplies both from the config.schema.json scoring defaults; when it does not, the value used is
 # reported in the window report as builtin-default so "clean" and "unconfigured" stay distinct.
 _WINDOW_FALLBACK = {"lookback_days": 7, "fading_quiet_days": 5}
 
 # Character n-gram rung (see match_existing rung D). CJK text tokenises into whole-clause runs
 # (lib._TOKEN_RE matches a maximal CJK run), so token Jaccard and token SimHash both collapse on
 # Chinese prose: two write-ups of the SAME story score ~0.12 token Jaccard, far under the 0.45 rung.
-# Character 3-grams do not care where the word boundaries are. Overridable from watchlist.json via
+# Character 3-grams do not care where the word boundaries are. Overridable from config/watchlist.json via
 # scoring.dedup_char_ngram_threshold / scoring.dedup_char_ngram_n.
 _CHAR_NGRAM_N = 3
 _CHAR_NGRAM_THRESHOLD = 0.10

@@ -241,13 +241,15 @@ def _load_salt() -> bytes:
     v = os.environ.get("DAILY_HOTSPOTS_PSEUDONYM_SALT")
     if v:
         return v.encode("utf-8")
-    from config_paths import companion_root
-    root = companion_root()
-    p = os.path.join(str(root), "secrets", "pseudonym_hmac_salt") if root is not None else None
-    if p is None or not os.path.isfile(p):
+    import lib
+    cfg = lib.load_effective()
+    try:
+        if cfg is None:
+            raise lib.ConfigError("no companion")
+        return cfg.secret("pseudonym_salt").encode("utf-8")
+    except Exception:
         raise RuntimeError("pseudonym salt not initialized: set DAILY_HOTSPOTS_PSEUDONYM_SALT or "
-                           "create secrets/pseudonym_hmac_salt in the private companion")
-    return open(p, "rb").read().strip()
+                           "create secrets/pseudonym_hmac_salt in the private companion") from None
 
 
 _EPHEMERAL_SALT = None

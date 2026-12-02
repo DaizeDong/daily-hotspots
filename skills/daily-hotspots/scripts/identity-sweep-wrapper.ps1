@@ -15,7 +15,7 @@ NativeCommandError (the exit code is the only truth). Verify success by the ARTI
 (archive/roster-review.md's "flagged accounts" section), not just rc. Scheduled monthly by automation/tasks.json.
 
 Env it sets for the run:
-  DAILY_HOTSPOTS_CONFIG   (companion repo -> roster.json + archive live there)
+  DAILY_HOTSPOTS_CONFIG   (companion repo -> config/ and data/ live there)
 Env it needs: TWITTERAPI_IO_TOKEN, injected by the scheduled task's
 `credvault exec --map <companion>/automation/vault.map.json` (see automation/tasks.json).
 Env it reads: DAILY_HOTSPOTS_PYTHON, DAILY_HOTSPOTS_RELAY, DAILY_HOTSPOTS_STREAM (see

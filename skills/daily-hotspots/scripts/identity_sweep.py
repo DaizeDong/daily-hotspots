@@ -157,7 +157,7 @@ def summarize(roster: dict, infos: dict) -> dict:
 
 def main(argv: list | None = None) -> int:
     ap = argparse.ArgumentParser(description="Monthly get_user_info identity sweep (§9 producer)")
-    ap.add_argument("--roster", default=None, help="roster.json path (else resolved via config-dir)")
+    ap.add_argument("--roster", default=None, help="explicit combined roster file (else the companion roster)")
     ap.add_argument("--out", default=None, help="sweep JSON out path (default: <config>/archive/identity-sweep-<YYYY-MM>.json)")
     ap.add_argument("--feed-yield", action="store_true", help="after the sweep, run run.py --yield --user-info <out> --write-review")
     ap.add_argument("--delay", type=float, default=0.15, help="seconds between calls (politeness; serial fallback only)")

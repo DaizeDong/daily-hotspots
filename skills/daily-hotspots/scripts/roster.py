@@ -1,30 +1,26 @@
 #!/usr/bin/env python3
 """roster.py, the X (Twitter) KOL roster: load / validate / mutate + account-pull PLANNER.
 
-The
-roster (``roster.json`` in the daily-hotspots-config companion) is the ONE genuinely-new data
-asset the whole design turns on: a curated list of founder/KOL handles the collect loop pulls
-every run, so a founder's post surfaces by *identity* (pre-viral) instead of only by keyword luck
-after it clears 500 faves.
+The roster is the curated list of founder/KOL handles the collect loop pulls every run, so a
+founder's post surfaces by *identity* (pre-viral) instead of only by keyword luck after it clears
+500 faves. It has two homes, joined only here:
 
-Design contract, each roster entry (§5.1):
+  * ``config/roster.json`` in the PRIVATE companion: the owner's entries (``enabled`` is owner
+    intent). The skill never writes it; config.schema.json defines it and the vendored loader
+    validates it.
+  * ``data/roster-state.json`` (DATA): the rotation cursor, the committed rotation receipts and the
+    yield engine's reversible suppressions. ``load_roster`` removes suppressed handles from the
+    owner roster; ``save_roster`` writes only this file.
+
+Each entry (§5.1)::
 
     {handle, track, tier(1|2), enabled, topic_filter?(str), added_at, provenance(seed|approved),
      notes?}
 
-This module keeps the parts that matter PURE (clock/network-free) so the acceptance-gate suite can
-byte-compare:
-  * ``validate_entry`` / ``validate_roster``, schema validation (also reused by verify_config).
-  * ``select_handles`` / ``plan_pulls``, the account-pull planner (which handles to pull).
-  * ``set_enabled`` / ``upsert_entry``, the yield engine's auto-prune (reversible) and
-                                                 propose-add (human-approved) mutations.
-I/O is isolated at the edges and split by direction, the same split archive.py makes. Both
-directions resolve through the ONE shared resolver ``fleet_guards.runtime``; neither has a probe order
-of its own and neither has a default path. READ (``load_roster`` / ``find_roster_path``) may
-degrade: no companion config, or no file yet, means an empty roster, mirroring lib.load_config,
-because the keyword lane must still run on a fresh clone. WRITE (``save_roster`` /
-``resolve_roster_path``) HARD-FAILS with an initialization hint instead, because the roster is real
-run output and a writer that invents a destination files it somewhere it must never live.
+The pure parts (validation, the pull planner, ``set_enabled``) stay clock and network free. READ
+may degrade: no companion means an empty roster, because the keyword lane must still run on a fresh
+clone. WRITE hard-fails with an initialization hint instead. An explicit ``--roster <file>`` names
+one combined file holding entries and state, read and written whole, for one-off runs.
 """
 from __future__ import annotations
 
@@ -35,12 +31,17 @@ import sys
 from pathlib import Path
 
 from lib import load_config, now_utc, iso, parse_ts
+from config_checks import duplicate_handles
 
 # --------------------------------------------------------------------------- schema constants
 
 SKILL = "daily-hotspots"
 
 ROSTER_SCHEMA_VERSION = 1
+
+# The runtime state file in the companion's DATA directory, and its own schema version.
+STATE_NAME = "roster-state.json"
+STATE_SCHEMA_VERSION = 1
 
 # Twitter handles: 1-15 chars, ASCII letters/digits/underscore, no leading '@'.
 _HANDLE_RE = re.compile(r"^[A-Za-z0-9_]{1,15}$")
@@ -53,7 +54,7 @@ _REQUIRED_KEYS = ("handle", "track", "tier", "enabled", "added_at", "provenance"
 _OPTIONAL_STR_KEYS = ("topic_filter", "notes")
 
 # Rostered handles pull with a LOW faves floor (§6: catch pre-viral). The knob lives in
-# watchlist.json sources.twitterapi.min_faves_rostered; absent -> 0 (roster identity IS the trust
+# config/watchlist.json sources.twitterapi.min_faves_rostered; absent -> 0 (roster identity IS the trust
 # signal, so no engagement floor is imposed on a trusted handle).
 DEFAULT_MIN_FAVES_ROSTERED = 0
 
@@ -205,15 +206,10 @@ def validate_roster(roster) -> tuple:
             errs.append(f"schema_version must be an integer, got {sv!r}")
 
     entries = entries_of(roster)
-    seen: dict = {}
     for i, e in enumerate(entries):
         errs.extend(validate_entry(e, idx=i))
-        if isinstance(e, dict) and isinstance(e.get("handle"), str) and e["handle"].strip():
-            key = normalize_handle(e["handle"]).lower()
-            if key in seen:
-                errs.append(f"duplicate handle '{e['handle']}' (entries {seen[key]} and {i})")
-            else:
-                seen[key] = i
+    for first, second in duplicate_handles([e if isinstance(e, dict) else {} for e in entries]):
+        errs.append(f"duplicate handle '{entries[second]['handle']}' (entries {first} and {second})")
 
     return (len(errs) == 0, errs)
 
@@ -510,15 +506,11 @@ class RosterPathNotInitialized(RuntimeError):
 
 
 def find_roster_path(explicit: str | None = None) -> Path | None:
-    """Resolve roster.json, or return None when the tool is UNINITIALIZED. Creates nothing.
+    """The runtime roster file, or None when the tool is UNINITIALIZED. Creates nothing.
 
-    The READER seam, mirroring ``archive.find_archive_dir``. A reader may legitimately degrade (no
-    companion config yet means no roster yet, and the keyword lane still runs); a writer may not,
-    so writers call ``resolve_roster_path`` and take the exception.
-
-    An explicit ``--roster`` used to bypass every boundary check by construction, and it is the
-    same path ``save_roster`` writes and ``identity_sweep.py`` files its sweep JSON beside, so the
-    refusal covers it here, once, for both directions.
+    Without ``explicit`` this is ``data/roster-state.json`` in the companion's DATA directory (the
+    owner's entries come from config/roster.json through the loader). An explicit ``--roster`` names
+    one combined file. Both directions refuse a path inside this repository.
     """
     from config_paths import resolver
     dd = resolver()
@@ -530,113 +522,183 @@ def find_roster_path(explicit: str | None = None) -> Path | None:
     base = data_directory()
     if base is None:
         return None
-    return Path(base) / "roster.json"
+    return Path(base) / STATE_NAME
 
 
 def resolve_roster_path(explicit: str | None = None) -> Path:
-    """The WRITE seam: roster.json's path, or a hard failure that says how to initialize.
-
-    Raises RosterPathNotInitialized (no companion config) or DataDirInsideOwnRepo (the
-    destination is inside this public repo). Neither is recoverable by guessing a path.
-    """
+    """The WRITE seam: the runtime roster file, or a hard failure that says how to initialize."""
     p = find_roster_path(explicit)
     if p is None:
         raise RosterPathNotInitialized(
-            "daily-hotspots has no private companion config, so it has nowhere to put the KOL\n"
-            "roster. This is the correct state for a freshly cloned public skill: it ships as an\n"
-            "uninitialized tool. Initialize it, do not let it invent a home:\n"
-            "    python skills/daily-hotspots/scripts/init_config.py --out <path>/daily-hotspots-config\n"
-            "    set DAILY_HOTSPOTS_CONFIG to that directory (a private git repo)\n"
-            "    or pass --roster explicitly for a one-off run\n"
-            "Real-run output NEVER goes back into the tool repo, and it does not get filed at a\n"
-            "scattered $HOME path either: the private companion repo is where it belongs, with a\n"
-            "remote, a history and a backup.")
+            "daily-hotspots has no private companion, so it has nowhere to keep the roster state.\n"
+            "This is the correct state for a freshly cloned public skill. Initialize it, do not let\n"
+            "it invent a home: create an empty private repository, clone it, then run\n"
+            "    python skills/daily-hotspots/scripts/config_cli.py init --config-dir <clone>\n"
+            "and set DAILY_HOTSPOTS_CONFIG to that clone, or pass --roster for a one-off run.")
     return p
 
 
 def resolve_config_roster_path(config_dir) -> Path:
-    """Use the selected companion without inheriting another invocation's DATA override."""
+    """The runtime roster file of the selected companion, without another invocation's override."""
     from config_paths import data_directory
-    return data_directory(config_dir) / "roster.json"
+    return data_directory(config_dir) / STATE_NAME
+
+
+def _empty() -> dict:
+    return {"schema_version": ROSTER_SCHEMA_VERSION, "entries": []}
 
 
 def _read_roster_file(p: Path) -> tuple:
-    """``(roster, error)``: parse + normalize roster.json at ``p``.
-
-    ``error`` is None when the file is ABSENT (a legitimately-empty roster) OR parsed cleanly; a
-    non-None string names the CORRUPTION when the file EXISTS but cannot be parsed. This is the seam
-    that lets a caller tell 'no roster yet' apart from 'roster present but unreadable' (§4: never
-    silently degrade a broken asset at run time), the empty fallback is identical, only the signal
-    differs."""
+    """``(roster, error)`` for one combined roster file; absent is an empty roster without error."""
     if p.is_file():
         try:
             return normalize_roster(json.loads(p.read_text(encoding="utf-8-sig"))), None
         except Exception as e:
-            return ({"schema_version": ROSTER_SCHEMA_VERSION, "entries": []},
-                    f"{type(e).__name__}: {e}")
-    return {"schema_version": ROSTER_SCHEMA_VERSION, "entries": []}, None
+            return _empty(), f"{type(e).__name__}: {e}"
+    return _empty(), None
+
+
+def owner_entries() -> tuple:
+    """``(entries, error)`` from config/roster.json through the loader; ``(None, None)`` uninitialized."""
+    import lib
+    import skill_config
+    try:
+        cfg = lib.load_effective()
+    except lib.ConfigError as exc:
+        return [], str(exc)
+    if cfg is None:
+        return None, None
+    entries = skill_config.thaw(cfg.view["roster"]["entries"])
+    return [{k: v for k, v in e.items() if v is not None} for e in entries], None
+
+
+def read_state(p: Path) -> tuple:
+    """``(state, error)`` for data/roster-state.json; absent is the empty state without error."""
+    if not p.is_file():
+        return {}, None
+    try:
+        state = json.loads(p.read_text(encoding="utf-8"))
+    except Exception as e:
+        return {}, f"{type(e).__name__}: {e}"
+    if (not isinstance(state, dict) or state.get("schema_version") != STATE_SCHEMA_VERSION
+            or not isinstance(state.get("rotation_runs", {}), dict)
+            or not isinstance(state.get("suppressed", {}), dict)):
+        return {}, "roster state is not a schema %d object" % STATE_SCHEMA_VERSION
+    return state, None
+
+
+def compose(entries: list, state: dict) -> dict:
+    """The working roster: owner entries minus the suppressed handles, plus the rotation state."""
+    suppressed = state.get("suppressed") or {}
+    out = []
+    for e in entries:
+        e = dict(e)
+        mark = suppressed.get(normalize_handle(e.get("handle", "")).lower())
+        if isinstance(mark, dict) and e.get("enabled") is True:
+            e["enabled"] = False
+            if mark.get("reason"):
+                e["notes"] = mark["reason"]
+        out.append(e)
+    roster = {"schema_version": ROSTER_SCHEMA_VERSION, "entries": out,
+              ROTATION_CURSOR_KEY: state.get(ROTATION_CURSOR_KEY, 0)}
+    if "rotation_runs" in state:
+        roster["rotation_runs"] = state["rotation_runs"]
+    return roster
+
+
+def read_roster(path) -> tuple:
+    """``(roster, error)`` for a runtime roster file: the composed roster for the state file, the
+    whole file otherwise. A non-None error means the roster must not be written back."""
+    p = Path(path)
+    if p.name != STATE_NAME:
+        return _read_roster_file(p)
+    entries, err = owner_entries()
+    if err is not None:
+        return _empty(), err
+    if entries is None:
+        return _empty(), "no companion configuration resolved"
+    state, err = read_state(p)
+    if err is not None:
+        return _empty(), err
+    return compose(entries, state), None
 
 
 def load_roster(path: str | None = None, warn: bool = True) -> dict:
-    """Load + normalize roster.json to the canonical object form.
+    """Load the working roster in canonical object form.
 
-    Never raises on ABSENCE, which is the reader's whole licence to degrade. It does still raise
-    DataDirInsideOwnRepo when a caller points ``path`` INSIDE this repo: that is not an
-    absent asset, it is a destination that must never be used in either direction, and the refusal
-    lives at the one shared seam so the read and the write cannot disagree about it.
-
-    A MISSING companion legitimately degrades to an empty roster (mirrors lib.load_config), silent,
-    because 'no roster yet' is a valid state (open-discovery keyword search still runs). A PRESENT but
-    CORRUPT file is DIFFERENT: it would silently nullify the roster asset (plan_pulls -> no tasks ->
-    zero KOL pulls -> keyword-only discovery) while the daily cron NEVER runs verify_config to catch
-    it. So a corrupt file is NOT treated as merely-missing: it still degrades to empty (the run's
-    keyword lane must keep working, a hard raise would take the whole discovery pipeline down with
-    it) but emits a LOUD stderr warning naming the corruption, so the failure is never MUTE (§4).
-    ``warn=False`` silences the channel for callers that surface the state themselves (e.g.
-    verify_config already schema-gates roster.json).
-
-    UNINITIALIZED is a third state, distinct from both: no companion config resolved at all, so
-    there is no roster.json to be missing or corrupt. It degrades to the same empty roster (a
-    fresh clone must still be able to run its keyword lane) but says so on stderr, because "the
-    roster is empty" and "nothing was ever looked at" are different facts and a caller that cannot
-    tell them apart will read a clean sheet as a checked one. Callers that want the state as data
-    rather than as a log line ask ``find_roster_path`` directly: it returns None here."""
-    p = find_roster_path(path)
-    if p is None:
-        if warn:
-            print("[daily-hotspots] NOTICE: no private companion config resolved, so there is no "
-                  "roster.json to read; treating the roster as EMPTY this run -> KOL account-pulls "
-                  "DISABLED and discovery falls back to keyword-only. This is UNINITIALIZED, not "
-                  "clean. Set DAILY_HOTSPOTS_CONFIG to your private companion repo (or pass "
-                  "--roster) if you expected a roster.", file=sys.stderr)
-        return {"schema_version": ROSTER_SCHEMA_VERSION, "entries": []}
-    roster, err = _read_roster_file(p)
+    Never raises on ABSENCE: no companion means an empty roster (keyword discovery still runs) and
+    says so on stderr, because "the roster is empty" and "nothing was looked at" are different facts.
+    A PRESENT but unreadable roster degrades for this run, loudly, and carries ``_read_error`` so
+    ``validate_roster`` refuses to write it back. ``warn=False`` silences stderr for callers that
+    report the state themselves."""
+    if path:
+        p = find_roster_path(path)
+        roster, err = _read_roster_file(p)
+        where = str(p)
+    else:
+        entries, err = owner_entries()
+        if entries is None and err is None:
+            if warn:
+                print("[daily-hotspots] NOTICE: no private companion resolved, so there is no roster to "
+                      "read; treating the roster as EMPTY this run -> KOL account-pulls DISABLED and "
+                      "discovery falls back to keyword-only. This is UNINITIALIZED, not clean. Set "
+                      "DAILY_HOTSPOTS_CONFIG to your private companion (or pass --roster).", file=sys.stderr)
+            return _empty()
+        where, roster = "config/roster.json", _empty()
+        if err is None:
+            p = find_roster_path(None)
+            state, err = read_state(p) if p is not None else ({}, None)
+            where = str(p)
+            roster = compose(entries, state if err is None else {})
     if err is not None and warn:
-        print(f"[daily-hotspots] WARNING: roster.json at {p} EXISTS but is CORRUPT ({err}); "
-              f"treating the roster as EMPTY this run -> KOL account-pulls DISABLED and discovery "
-              f"falls back to keyword-only. Fix the file or run scripts/verify_config.py.",
-              file=sys.stderr)
+        print(f"[daily-hotspots] WARNING: the roster at {where} EXISTS but is UNREADABLE ({err}); "
+              f"this run uses what could be read and writes nothing back. Fix the file or run "
+              f"scripts/verify_config.py.", file=sys.stderr)
     if err is not None:
         roster['_read_error'] = err
     return roster
 
 
 def save_roster(roster, path: str | None = None) -> Path:
-    """Write the roster to disk in canonical object form (indent=2, LF, utf-8).
+    """Persist the working roster, validating first and always.
 
-    Validates first, ALWAYS, and raises rather than persisting a corrupt roster. There used to be a
-    ``validate=False`` escape hatch here for "callers that must force a write". No caller in this
-    repo or the companion ever passed it, so the only thing it could do was let one future caller
-    persist a roster that ``load_roster`` would then have to treat as corrupt, on the one asset the
-    KOL lane turns on. A bypass nobody uses is not flexibility, it is an unexercised path through a
-    fail-closed writer, so it is gone."""
+    For the companion this writes only data/roster-state.json: the cursor, the receipts, and a
+    suppression for every owner-enabled handle the working roster turned off (``set_enabled``).
+    Re-enabling a handle lifts its suppression. config/roster.json is never written; a handle that
+    is not in it is refused. An explicit ``path`` writes the whole combined roster to that file."""
     ok, errs = validate_roster(roster)
     if not ok:
         raise ValueError("refusing to save invalid roster: " + "; ".join(errs))
-    norm = normalize_roster(roster)
-    p = resolve_roster_path(path)
     from source_rotation import atomic_json
-    atomic_json(p, norm)
+    p = resolve_roster_path(path)
+    if p.name != STATE_NAME:
+        atomic_json(p, normalize_roster(roster))
+        return p
+    entries, err = owner_entries()
+    if err is not None or entries is None:
+        raise ValueError("cannot save roster state without a readable owner roster: %s"
+                         % (err or "no companion configuration resolved"))
+    owner = {normalize_handle(e["handle"]).lower(): e for e in entries}
+    state, err = read_state(p)
+    if err is not None:
+        raise ValueError("refusing to overwrite an unreadable roster state: " + err)
+    previous = state.get("suppressed") or {}
+    suppressed = {}
+    for e in entries_of(roster):
+        key = normalize_handle(e["handle"]).lower()
+        if key not in owner:
+            raise ValueError("roster entries are owner configuration; add %s to config/roster.json"
+                             % e["handle"])
+        if owner[key].get("enabled") is True and e.get("enabled") is False:
+            mark = dict(previous.get(key) or {})
+            mark.setdefault("since", iso(now_utc()))
+            if e.get("notes") and e.get("notes") != owner[key].get("notes"):
+                mark["reason"] = e["notes"]
+            suppressed[key] = mark
+    atomic_json(p, {"schema_version": STATE_SCHEMA_VERSION,
+                    ROTATION_CURSOR_KEY: rotation_cursor(roster),
+                    "rotation_runs": roster.get("rotation_runs") or {},
+                    "suppressed": suppressed})
     return p
 
 
@@ -645,7 +707,7 @@ def save_roster(roster, path: str | None = None) -> Path:
 def main(argv: list | None = None) -> int:
     """Tiny CLI. ``validate`` (stdin roster -> ok/errors) or ``plan`` (stdin roster -> pull plan).
 
-    With no stdin, both fall back to the on-disk roster.json (config-dir probe)."""
+    With no stdin, both fall back to the companion's working roster."""
     argv = argv if argv is not None else sys.argv[1:]
     cmd = argv[0] if argv else "plan"
     raw = sys.stdin.buffer.read().decode("utf-8-sig", "replace").strip() if not sys.stdin.isatty() else ""

@@ -41,7 +41,7 @@ line, and a fully quiet day says 今日无合格机会.
 
 **完整版 link.** A footer links the day's full digest on GitHub (`digest.digest_github_url` derives
 the blob URL from the archive repo's `origin` remote, read-only, no network). For that link to
-resolve, `wrapper.ps1` commits `archive/` and pushes the companion repo after each successful run.
+resolve, `wrapper.ps1` commits `data/archive/` and pushes the companion repo after each successful run.
 
 ### One link chooser, so the three surfaces cannot disagree
 
@@ -111,7 +111,7 @@ has been removed; source content is public signal and is not redacted at ingest.
 
 `scripts/archive.py:archive_card` re-asserts the quality gate (distinct ORIGIN >=2 AND score >= the
 card's floor) and only then appends. Everything the skill writes into the companion repo's
-`archive/`, and who writes it:
+`data/archive/`, and who writes it:
 
 | path | writer | what it is |
 |---|---|---|

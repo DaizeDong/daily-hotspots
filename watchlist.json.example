@@ -1,0 +1,401 @@
+{
+  "tracks": [
+    {
+      "id": "ai-agents",
+      "label": "AI agents / dev tooling",
+      "weight": 1.3,
+      "keywords": [
+        "agent",
+        "agents",
+        "mcp",
+        "llm",
+        "rag",
+        "vibe coding",
+        "copilot",
+        "fine-tune",
+        "inference",
+        "prompt",
+        "vector",
+        "embedding"
+      ],
+      "enabled": true
+    },
+    {
+      "id": "dev-tools",
+      "label": "Developer tools",
+      "weight": 1.1,
+      "keywords": [
+        "sdk",
+        "cli",
+        "framework",
+        "devtool",
+        "ci",
+        "observability",
+        "database",
+        "api",
+        "open source",
+        "self-host"
+      ],
+      "enabled": true
+    },
+    {
+      "id": "saas-niche",
+      "label": "Vertical SaaS",
+      "weight": 1.0,
+      "keywords": [
+        "saas",
+        "workflow",
+        "automation",
+        "crm",
+        "billing",
+        "compliance",
+        "vertical",
+        "b2b"
+      ],
+      "enabled": true
+    },
+    {
+      "id": "fintech-crypto",
+      "label": "Fintech / Crypto",
+      "weight": 1.0,
+      "keywords": [
+        "defi",
+        "yield",
+        "stablecoin",
+        "onchain",
+        "wallet",
+        "payments",
+        "fintech",
+        "trading",
+        "tokeniz"
+      ],
+      "enabled": true
+    },
+    {
+      "id": "consumer-social",
+      "label": "Consumer / social",
+      "weight": 0.9,
+      "keywords": [
+        "creator",
+        "social",
+        "consumer",
+        "mobile app",
+        "community",
+        "marketplace"
+      ],
+      "enabled": true
+    },
+    {
+      "id": "hardware-iot",
+      "label": "Hardware / IoT",
+      "weight": 0.9,
+      "keywords": [
+        "hardware",
+        "iot",
+        "device",
+        "robot",
+        "sensor",
+        "wearable",
+        "edge"
+      ],
+      "enabled": true
+    },
+    {
+      "id": "unclassified",
+      "label": "Unclassified",
+      "weight": 1.0,
+      "keywords": [],
+      "enabled": true
+    }
+  ],
+  "focus_topics": [
+    "open-source replacing paid API",
+    "solo-founder-doable",
+    "underpriced arbitrage"
+  ],
+  "exclude": [
+    "crypto pump",
+    "memecoin",
+    "mlm",
+    "nsfw",
+    "giveaway airdrop"
+  ],
+  "machine_types": [
+    "tool-saas",
+    "marketplace",
+    "media",
+    "service",
+    "hardware",
+    "arbitrage",
+    "oss-monetization"
+  ],
+  "scoring": {
+    "weights": {
+      "track_fit": 0.2,
+      "timing": 0.25,
+      "feasibility": 0.2,
+      "competition": 0.15,
+      "executability": 0.2
+    },
+    "demand_weights": {
+      "track_fit": 0.1,
+      "timing": 0.1,
+      "feasibility": 0.25,
+      "competition": 0.3,
+      "executability": 0.25
+    },
+    "crowdedness_mode": "dimension",
+    "crowdedness_blend": 0.5,
+    "crowdedness_penalty": 0.7,
+    "demand_freshness_mode": "neutral",
+    "demand_freshness_floor": 0.6,
+    "min_score_to_surface_demand": 60,
+    "demand_floor_premium": 5,
+    "max_demand_floor_premium": 10,
+    "min_score_to_archive": 55,
+    "min_score_to_push": 70,
+    "min_score_to_deepdive": 80,
+    "max_origins_per_platform": 2,
+    "min_independent_sources": 2,
+    "freshness_half_life_h": 72,
+    "freshness_gravity": 1.8,
+    "lifecycle_weights": {
+      "emerging": 1.0,
+      "peak": 0.9,
+      "declining": 0.75,
+      "fading": 0.55
+    },
+    "weight_regression": {
+      "max_tau": 0.25,
+      "max_push_churn_frac": 0.2,
+      "catastrophic_tau": 0.6,
+      "catastrophic_churn_frac": 0.5
+    },
+    "bandit": {
+      "enabled": false,
+      "prior_alpha": 1.0,
+      "prior_beta": 1.0,
+      "explore_weight_lo": 0.5,
+      "explore_weight_hi": 1.5,
+      "reward_pushed": 1.0,
+      "reward_archived": 0.6,
+      "reward_blocked": 0.0
+    },
+    "dedup_cosine_threshold": 0.83,
+    "dedup_simhash_hamming": 3,
+    "dedup_char_ngram_threshold": 0.1,
+    "dedup_char_ngram_n": 3,
+    "lookback_days": 7,
+    "resurface_score_jump": 15,
+    "samples_cap": 30,
+    "fading_quiet_days": 5
+  },
+  "sources": {
+    "trustpilot": {
+      "enabled": false,
+      "weight": 1.2,
+      "side": "demand",
+      "fetch": "firecrawl-v2-scrape",
+      "requires_credential": "FIRECRAWL_API_KEY",
+      "endpoint": "https://api.firecrawl.dev/v2/scrape",
+      "proxy": "stealth",
+      "url_template": "https://www.trustpilot.com/review/{domain}?stars=1&stars=2",
+      "block_signature": {
+        "contains": "Verifying your connection",
+        "byte_range": [
+          153,
+          170
+        ]
+      },
+      "health": null
+    },
+    "appstore-rss": {
+      "enabled": false,
+      "weight": 1.1,
+      "side": "demand",
+      "fetch": "https",
+      "url_template": "https://itunes.apple.com/us/rss/customerreviews/page={page}/id={track_id}/sortby=mostrecent/json",
+      "lookup_template": "https://itunes.apple.com/search?term={name}&entity=software&country=us",
+      "max_pages": 10,
+      "reviews_per_page": 50,
+      "health": null
+    },
+    "sec-edgar-fts": {
+      "enabled": true,
+      "weight": 1.0,
+      "side": "demand",
+      "fetch": "https",
+      "url_template": "https://efts.sec.gov/LATEST/search-index?q={phrase}&forms={forms}",
+      "default_forms": "8-K",
+      "user_agent_required": true,
+      "pain_phrases": [
+        "material weakness",
+        "manual",
+        "labor shortage"
+      ],
+      "health": null
+    },
+    "federal-register": {
+      "enabled": true,
+      "weight": 1.0,
+      "side": "demand",
+      "fetch": "https",
+      "url_template": "https://www.federalregister.gov/api/v1/documents.json",
+      "query": {
+        "conditions[type][]": "RULE",
+        "conditions[significant]": "1",
+        "order": "newest",
+        "per_page": 20
+      },
+      "health": null
+    },
+    "usaspending": {
+      "enabled": true,
+      "weight": 0.9,
+      "side": "demand",
+      "fetch": "https-post",
+      "endpoint": "https://api.usaspending.gov/api/v2/search/spending_by_award/",
+      "health": null
+    },
+    "the-muse": {
+      "enabled": true,
+      "weight": 0.9,
+      "side": "demand",
+      "fetch": "https",
+      "url_template": "https://www.themuse.com/api/public/jobs?page={page}",
+      "health": null
+    },
+    "brightdata": {
+      "enabled": false,
+      "role": "fetcher",
+      "suspect_since": "2026-08-27",
+      "health": null
+    },
+    "gdelt": {
+      "enabled": false,
+      "weight": 1.0,
+      "health": null
+    },
+    "hackernews": {
+      "enabled": false,
+      "weight": 1.0,
+      "health": null
+    },
+    "reddit": {
+      "enabled": false,
+      "weight": 1.0,
+      "fetch": "arctic-shift",
+      "api": "https://arctic-shift.photon-reddit.com/api/posts/search",
+      "subreddits": [],
+      "window_age_hours": [
+        3,
+        30
+      ],
+      "limit_per_sub": 25,
+      "drop_homoglyph": true,
+      "drop_removed": true,
+      "dedup_by": "author+title",
+      "health": null
+    },
+    "twitterapi": {
+      "enabled": false,
+      "weight": 1.0,
+      "min_faves_rostered": 0,
+      "max_handles_per_run": null,
+      "health": null
+    },
+    "linux.do": {
+      "enabled": false,
+      "weight": 1.0,
+      "fetch": "brightdata",
+      "routes": [
+        "/latest.rss",
+        "/top.rss?period=daily"
+      ],
+      "keep_categories": [],
+      "keep_nodes": [],
+      "drop_categories": [],
+      "drop_nodes": [],
+      "keep_keywords": [],
+      "drop_keywords": [],
+      "health": null
+    },
+    "v2ex": {
+      "enabled": false,
+      "weight": 1.0,
+      "fetch": "webfetch",
+      "routes": [
+        "/api/topics/hot.json",
+        "/api/topics/latest.json"
+      ],
+      "keep_categories": [],
+      "keep_nodes": [],
+      "drop_categories": [],
+      "drop_nodes": [],
+      "keep_keywords": [],
+      "drop_keywords": [],
+      "health": null
+    },
+    "cn-feeds": {
+      "enabled": false,
+      "weight": 1.0,
+      "fetch": "webfetch",
+      "feeds": [],
+      "health": null
+    },
+    "product-hunt": {
+      "enabled": false,
+      "weight": 1.0,
+      "health": null
+    },
+    "arxiv": {
+      "enabled": false,
+      "weight": 1.0,
+      "health": null
+    },
+    "google-news-trends": {
+      "enabled": false,
+      "weight": 1.0,
+      "health": null
+    },
+    "duckduckgo": {
+      "enabled": false,
+      "weight": 1.0,
+      "health": null
+    }
+  },
+  "community_pulse": {
+    "enabled": true,
+    "max_per_day": 8,
+    "label": "⚠️ 单源未验证 · 社区小道消息",
+    "community_sources": [
+      "linux.do",
+      "v2ex",
+      "cn-feeds",
+      "qbitai"
+    ],
+    "max_age_hours": 72.0,
+    "dedup_retention_days": 14
+  },
+  "yield": {
+    "window_days": 30,
+    "floor": 0,
+    "prune_after_weeks": 2,
+    "min_history_days": 7,
+    "propose_add_min_count": 2,
+    "pre_viral_faves_threshold": 500,
+    "noisy_pull_min": 10,
+    "noisy_yield_max": 0.1,
+    "min_observed_days_per_week": 0
+  },
+  "delegation": {
+    "market-intel": {
+      "enabled": true,
+      "scale": "standard",
+      "daily_cap": 4
+    }
+  },
+  "push": {
+    "max_per_day": 5
+  }
+}

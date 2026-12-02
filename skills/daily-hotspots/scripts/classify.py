@@ -20,7 +20,7 @@ import sys
 from lib import load_config, slug
 
 # The track a candidate gets when NO track keyword matched anywhere. It is a REAL enum member
-# (lib.DEFAULT_CONFIG carries it at weight 1.0), not a silent re-label: the old fallback returned
+# (the config.schema.json default tracks carry it at weight 1.0), not a silent re-label: the old fallback returned
 # ``tracks[0]``, which is ai-agents, the track carrying the LARGEST weight (1.3), so an item nothing
 # could classify was handed the biggest scoring bonus in the system AND keyed under ``::ai-agents``
 # for cross-day dedup. That is why 61 of 166 archived cards read ``track: ai-agents``. An

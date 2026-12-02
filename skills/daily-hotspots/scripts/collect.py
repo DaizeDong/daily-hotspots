@@ -370,7 +370,7 @@ def collect_roster(roster, responses: dict, cfg: dict | None = None, last_run=No
     evidence signals + one pulls-log line per pulled handle.
 
     Args:
-      roster, the loaded roster.json (roster.py shapes/validates it); plan_pulls picks the
+      roster, the working roster from roster.load_roster; plan_pulls picks the
                    enabled tier-1 handles and injects min_faves + topic_filter.
       responses, ``{handle: raw get_user_last_tweets JSON}`` the SKILL's MCP fan-out returned. A
                    handle present with a well-formed but EMPTY payload (``{"tweets": []}``) still
@@ -667,14 +667,14 @@ def collect_community_source(source: str, items, cfg: dict | None = None, last_r
     ``origin_source=<source>``; emit ONE pulls-log line for the source (one line per run).
 
     ``items`` are already normalized (parse_v2ex / parse_rss), or the failure envelope
-    community_payload_status accepts. Filter config comes from watchlist.json ``sources[source]`` and
+    community_payload_status accepts. Filter config comes from config/watchlist.json ``sources[source]`` and
     is the ``keep_rule`` the config itself documents:
 
         KEEP if (category in keep_categories OR title/body matches a keep_keyword)
         AND NOT (category in drop_categories) AND NOT (title/body matches a drop_keyword)
 
     ``keep_nodes`` / ``drop_nodes`` are the v2ex spelling of ``keep_categories`` / ``drop_categories``.
-    The KEYWORD half (``keep_keywords`` / ``drop_keywords``) was documented in watchlist.json, present
+    The KEYWORD half (``keep_keywords`` / ``drop_keywords``) was documented in config/watchlist.json, present
     in the LIVE config since 2026-07-15, and IMPLEMENTED NOWHERE: only the category lists ran. For
     linux.do that inverted the intended rule, because a keep_categories whitelist with no keyword
     escape hatch DROPPED every on-topic thread filed under any other category, and the whole
@@ -785,7 +785,7 @@ def collect_community_source(source: str, items, cfg: dict | None = None, last_r
 # NEW DEMAND SOURCES (Lane D). Six verified-reachable sources, each probed with
 # real calls before a line of this was written. run.py owns only the
 # deterministic normalizer: the fetch stays in the SKILL orchestration layer
-# (reference/collect.md recipe) and the config stays in lib.DEFAULT_CONFIG.
+# (reference/collect.md recipe) and the config stays in config.schema.json.
 #
 # Every one of these is a DEMAND lane, so every emitted signal must carry the
 # three things the demand gate downstream needs: a VERBATIM pain quote, a
@@ -1507,7 +1507,7 @@ NEW_SOURCE_PARSERS = {
 # The config spells these lanes with hyphens and two of them under different names entirely.
 # Measured 2026-08-29: of the six demand lanes, only trustpilot and usaspending matched by string,
 # so `appstore-rss`, `federal-register`, `sec-edgar-fts` and `the-muse` could be enabled in
-# watchlist.json and never reach a parser. The unknown-lane branch below records that as a failed
+# config/watchlist.json and never reach a parser. The unknown-lane branch below records that as a failed
 # pull rather than losing it silently, which is why it was findable at all, but a lane that can only
 # ever fail is not wired. One lane, one identity: names are normalized before lookup and the two
 # genuinely different spellings are aliased here, next to the table they alias into.
@@ -1549,7 +1549,7 @@ def collect_new_source(lane: str, raw, run_id: str | None = None, now=None,
     into it, and the function never read it once: the string appeared exactly twice in the whole
     file, in the signature and at that call site. Removed 2026-08-29. The star floor the demand
     parsers apply is ``_DEMAND_MAX_STARS``, reachable as each parser's explicit ``max_stars``
-    argument; it is NOT a config knob, because no key for it exists in lib.DEFAULT_CONFIG or in
+    argument; it is NOT a config knob, because no key for it exists in config.schema.json or in
     verify_config.py. If it should become one, add it in all of those places at
     once, rather than restoring a parameter here that would be the only route to a setting nothing
     documents and nothing validates."""

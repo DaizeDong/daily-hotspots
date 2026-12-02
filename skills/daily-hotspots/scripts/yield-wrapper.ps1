@@ -24,7 +24,7 @@ Auto-prune is SAFE by construction: enabled=false (never a delete, un-prune from
 a no-op until 7 days of real history (cold-start), and every prune is logged with reason + stats.
 
 Env it sets for the run:
-  DAILY_HOTSPOTS_CONFIG   (if a companion repo path is given -> roster.json + archive live there)
+  DAILY_HOTSPOTS_CONFIG   (if a companion repo path is given -> config/ and data/ live there)
 Env it reads: DAILY_HOTSPOTS_PYTHON, DAILY_HOTSPOTS_RELAY, DAILY_HOTSPOTS_STREAM (see
 wrapper-common.ps1 for each default and why each is existence-checked).
 #>

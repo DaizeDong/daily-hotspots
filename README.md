@@ -4,8 +4,13 @@ A daily business-opportunity radar for product builders: it collects source evid
 corroborated opportunities, sends one headlines message to Discord and keeps the full record in a
 private archive.
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Built with skill-smith](https://img.shields.io/badge/Built%20with-skill--smith-blueviolet?style=flat)](https://github.com/DaizeDong/skill-smith)
+<!-- generated:badges -->
+[![Claude Code: Skill](https://img.shields.io/badge/Claude%20Code-Skill-D97757)](https://docs.claude.com/en/docs/claude-code/skills)
+[![Version: v1.0.1](https://img.shields.io/badge/Version-v1.0.1-blue)](CHANGELOG.md)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green)](LICENSE)
+[![Config Schema: v1](https://img.shields.io/badge/Config%20Schema-v1-informational)](CONFIG.md)
+[![Built with: skill-smith](https://img.shields.io/badge/Built%20with-skill--smith-blueviolet)](https://github.com/DaizeDong/skill-smith)
+<!-- /generated:badges -->
 
 [English](README.md) | [中文版](README_CN.md)
 
@@ -38,10 +43,12 @@ In Claude Code, say "跑一下 daily-hotspots", "今天有什么前沿商业机�
 The skill also needs:
 
 - **A PRIVATE companion repository** for configuration and every run output; without it, writers
-  fail. Create or clone it, then initialize and verify it as described in [CONFIG.md](CONFIG.md).
-  Its layout is [storage.contract.json](storage.contract.json); writes and recovery are in
-  [DATA.md](DATA.md).
-- **The runtime resolver**: `pip install -e "$(git config --get fleet.guards)"`.
+  fail. Create an empty private repository, clone it, and run
+  `python skills/daily-hotspots/scripts/config_cli.py init --config-dir <clone>`. Every setting,
+  its default and the setup steps are in [CONFIG.md](CONFIG.md); the layout is
+  [storage.contract.json](storage.contract.json); writes and recovery are in [DATA.md](DATA.md).
+- **Python packages**: `pip install -r requirements.txt` (jsonschema) and the runtime resolver,
+  `pip install -e "$(git config --get fleet.guards)"`.
 - **Sibling skills**, installed from their own repositories and linked under your skills directory
   (default `~/.claude/skills`). The doctor checks they are reachable; it does not install them.
 

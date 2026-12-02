@@ -3,42 +3,122 @@
   "tool": "daily-hotspots",
   "artifacts": [
     {
-      "artifact_id": "config_watchlist",
-      "path_pattern": "watchlist.json",
-      "purpose": "Private installation configuration.",
-      "schema": "CONFIG.md: What You Author (watchlist.json); defaults in scripts/lib.py DEFAULT_CONFIG",
-      "producer": "scripts/init_config.py and reviewed operator configuration",
-      "consumer_or_final_deliverable": "scripts/lib.py, roster.py and configured collection sources",
-      "rebuild_or_restore": "Restore the reviewed private configuration and its version history.",
+      "artifact_id": "config-watchlist",
+      "path_pattern": "config/watchlist.json",
+      "purpose": "Owner-written tracks, thresholds, lanes, delegation and delivery overrides; absent keys take their schema defaults.",
+      "schema": "config.schema.json#/$defs/watchlist",
+      "producer": "The owner through skills/daily-hotspots/scripts/config_cli.py set, unset, init and migrate",
+      "consumer_or_final_deliverable": "skills/daily-hotspots/scripts/skill_config.py, read by lib.load_config",
+      "rebuild_or_restore": "Restore from the PRIVATE companion history; absent, every default applies.",
       "retention_rule": {
         "class": "core",
-        "rule": "Keep the active configuration; retire only after its replacement and consumers are verified."
+        "rule": "Keep while the skill reads it."
       }
     },
     {
-      "artifact_id": "config_roster",
-      "path_pattern": "roster.json",
-      "purpose": "Private installation configuration.",
-      "schema": "CONFIG.md: What You Author (roster.json); roster.py validate_roster",
-      "producer": "scripts/init_config.py and reviewed operator configuration",
-      "consumer_or_final_deliverable": "scripts/lib.py, roster.py and configured collection sources",
-      "rebuild_or_restore": "Restore the reviewed private configuration and its version history.",
+      "artifact_id": "config-roster",
+      "path_pattern": "config/roster.json",
+      "purpose": "Owner-curated X accounts; enabled is owner intent.",
+      "schema": "config.schema.json#/$defs/roster",
+      "producer": "The owner through skills/daily-hotspots/scripts/config_cli.py set, unset and migrate, or by editing the file",
+      "consumer_or_final_deliverable": "skills/daily-hotspots/scripts/skill_config.py, read by roster.load_roster",
+      "rebuild_or_restore": "Restore from the PRIVATE companion history; absent, the roster is empty and only keyword search runs.",
       "retention_rule": {
         "class": "core",
-        "rule": "Keep the active configuration; retire only after its replacement and consumers are verified."
+        "rule": "Keep while the skill reads it."
       }
     },
     {
-      "artifact_id": "config_registry",
-      "path_pattern": "registry.json",
-      "purpose": "Private installation configuration.",
-      "schema": "CONFIG.md: What You Author (registry.json)",
-      "producer": "scripts/init_config.py and reviewed operator configuration",
-      "consumer_or_final_deliverable": "scripts/lib.py, roster.py and configured collection sources",
-      "rebuild_or_restore": "Restore the reviewed private configuration and its version history.",
+      "artifact_id": "roster-state",
+      "path_pattern": "data/roster-state.json",
+      "purpose": "Runtime roster state: rotation cursor, committed rotation receipts and the yield engine's reversible suppressions.",
+      "schema": "scripts/roster.py: STATE_SCHEMA_VERSION, load_state and save_state",
+      "producer": "scripts/source_rotation.py commit and scripts/yield.py --apply",
+      "consumer_or_final_deliverable": "scripts/roster.py load_roster, which removes suppressed handles from the owner roster",
+      "rebuild_or_restore": "Restore exact private bytes; absent, the cursor starts at 0 and nothing is suppressed.",
       "retention_rule": {
         "class": "core",
-        "rule": "Keep the active configuration; retire only after its replacement and consumers are verified."
+        "rule": "Keep while the skill reads it."
+      }
+    },
+    {
+      "artifact_id": "roster-state-lock",
+      "path_pattern": "data/roster-state.json.rotation.lock",
+      "purpose": "Protect an in-progress roster cursor update.",
+      "schema": "scripts/source_rotation.py: collection_lock",
+      "producer": "scripts/source_rotation.py",
+      "consumer_or_final_deliverable": "Concurrent collectors and recovery after interruption",
+      "rebuild_or_restore": "Inspect the cursor and durable receipts before releasing an abandoned lock.",
+      "retention_rule": {
+        "class": "rebuildable",
+        "rule": "Remove on successful release; inspect the owning operation before recovering a stale lock."
+      },
+      "persistence": "transient",
+      "transient_reason": "Exclusive local collection coordination; durable state lives in the roster state and receipt artifacts."
+    },
+    {
+      "artifact_id": "secret-pseudonym-salt",
+      "path_pattern": "secrets/pseudonym_hmac_salt",
+      "purpose": "HMAC salt behind author pseudonyms, the second source of the pseudonym_salt secret.",
+      "schema": "One line of text; never printed",
+      "producer": "Reviewed installation setup",
+      "consumer_or_final_deliverable": "skills/daily-hotspots/scripts/skill_config.py cfg.secret('pseudonym_salt') in scripts/redact.py",
+      "rebuild_or_restore": "Restore the exact private bytes; a new salt breaks pseudonym continuity with past records.",
+      "retention_rule": {
+        "class": "core",
+        "rule": "Keep while any retained record carries a pseudonym made with it."
+      }
+    },
+    {
+      "artifact_id": "companion-marker",
+      "path_pattern": ".companion",
+      "purpose": "Resolver identity of the companion.",
+      "schema": "One line: the skill name",
+      "producer": "skills/daily-hotspots/scripts/config_cli.py init and migrate --apply",
+      "consumer_or_final_deliverable": "fleet_guards.runtime.companion_resolver",
+      "rebuild_or_restore": "Regenerate with the skill name.",
+      "retention_rule": {
+        "class": "core",
+        "rule": "Keep while the skill reads it."
+      }
+    },
+    {
+      "artifact_id": "config-stamp",
+      "path_pattern": ".skill-config.json",
+      "purpose": "The skill, schema version and release the configuration follows.",
+      "schema": "JSON object: skill, integer schema_version, release",
+      "producer": "skills/daily-hotspots/scripts/config_cli.py init and migrate --apply",
+      "consumer_or_final_deliverable": "skills/daily-hotspots/scripts/skill_config.py",
+      "rebuild_or_restore": "Restore from the PRIVATE companion history.",
+      "retention_rule": {
+        "class": "core",
+        "rule": "Keep while the skill reads it."
+      }
+    },
+    {
+      "artifact_id": "data-placeholder",
+      "path_pattern": "data/.gitkeep",
+      "purpose": "Keep the data root while no DATA exists.",
+      "schema": "Empty file",
+      "producer": "skills/daily-hotspots/scripts/config_cli.py init",
+      "consumer_or_final_deliverable": "git",
+      "rebuild_or_restore": "Recreate an empty file.",
+      "retention_rule": {
+        "class": "rebuildable",
+        "rule": "Retire once a declared DATA file keeps the directory."
+      }
+    },
+    {
+      "artifact_id": "legacy-registry",
+      "path_pattern": "data/legacy/registry.json",
+      "purpose": "Historical MCP source inventory kept from the pre-schema layout; nothing reads it.",
+      "schema": "Free-form JSON as last written by the owner",
+      "producer": "Migration 0001 (moved from registry.json)",
+      "consumer_or_final_deliverable": "The owner reviewing which integrations were once selected",
+      "rebuild_or_restore": "Restore exact private bytes from companion history.",
+      "retention_rule": {
+        "class": "core",
+        "rule": "Keep until the owner retires it; no runtime reader."
       }
     },
     {
@@ -66,21 +146,6 @@
         "class": "core",
         "rule": "Keep while a declared task references it."
       }
-    },
-    {
-      "artifact_id": "roster_rotation_lock",
-      "path_pattern": "roster.json.rotation.lock",
-      "purpose": "Protect an in-progress roster cursor update.",
-      "schema": "scripts/source_rotation.py: collection_lock",
-      "producer": "scripts/source_rotation.py",
-      "consumer_or_final_deliverable": "Concurrent collectors and recovery after interruption",
-      "rebuild_or_restore": "Inspect the cursor and durable receipts before releasing an abandoned lock.",
-      "retention_rule": {
-        "class": "rebuildable",
-        "rule": "Remove on successful release; inspect the owning operation before recovering a stale lock."
-      },
-      "persistence": "transient",
-      "transient_reason": "Exclusive local collection coordination; durable state lives in roster and receipt artifacts."
     },
     {
       "artifact_id": "credentials",
@@ -137,10 +202,10 @@
     {
       "artifact_id": "companion__gitignore",
       "path_pattern": ".gitignore",
-      "purpose": "Companion repository policy and setup documentation.",
-      "schema": "Git ignore syntax or reviewed Markdown/plain text",
-      "producer": "Reviewed companion setup",
-      "consumer_or_final_deliverable": "Companion maintainers and Git tooling",
+      "purpose": "Keep transient files and unchosen secrets out of history.",
+      "schema": "Git ignore syntax",
+      "producer": "config_cli.py init and reviewed companion setup",
+      "consumer_or_final_deliverable": "git",
       "rebuild_or_restore": "Restore the private repository version.",
       "retention_rule": {
         "class": "core",
@@ -150,11 +215,11 @@
     {
       "artifact_id": "companion_README_md",
       "path_pattern": "README.md",
-      "purpose": "Companion repository policy and setup documentation.",
-      "schema": "Git ignore syntax or reviewed Markdown/plain text",
-      "producer": "Reviewed companion setup",
-      "consumer_or_final_deliverable": "Companion maintainers and Git tooling",
-      "rebuild_or_restore": "Restore the private repository version.",
+      "purpose": "Generated configuration, layout and task summary of the companion.",
+      "schema": "Generated Markdown between generated markers; hand-written purpose lines outside them",
+      "producer": "skill-smith companion_readme.py, run from the main repository",
+      "consumer_or_final_deliverable": "The owner restoring or inspecting the companion",
+      "rebuild_or_restore": "Regenerate with companion_readme.py.",
       "retention_rule": {
         "class": "core",
         "rule": "Keep while the companion exists; update through reviewed maintenance."
@@ -163,10 +228,10 @@
     {
       "artifact_id": "companion_PHILOSOPHY_md",
       "path_pattern": "PHILOSOPHY.md",
-      "purpose": "Companion repository policy and setup documentation.",
-      "schema": "Git ignore syntax or reviewed Markdown/plain text",
+      "purpose": "Companion repository documentation kept by the owner.",
+      "schema": "Reviewed Markdown or plain text",
       "producer": "Reviewed companion setup",
-      "consumer_or_final_deliverable": "Companion maintainers and Git tooling",
+      "consumer_or_final_deliverable": "Companion maintainers",
       "rebuild_or_restore": "Restore the private repository version.",
       "retention_rule": {
         "class": "core",
@@ -176,250 +241,14 @@
     {
       "artifact_id": "companion_LICENSE",
       "path_pattern": "LICENSE",
-      "purpose": "Companion repository policy and setup documentation.",
-      "schema": "Git ignore syntax or reviewed Markdown/plain text",
+      "purpose": "Companion repository documentation kept by the owner.",
+      "schema": "Reviewed Markdown or plain text",
       "producer": "Reviewed companion setup",
-      "consumer_or_final_deliverable": "Companion maintainers and Git tooling",
+      "consumer_or_final_deliverable": "Companion maintainers",
       "rebuild_or_restore": "Restore the private repository version.",
       "retention_rule": {
         "class": "core",
         "rule": "Keep while the companion exists; update through reviewed maintenance."
-      }
-    },
-    {
-      "artifact_id": "archive_opportunities",
-      "path_pattern": "archive/opportunities.jsonl",
-      "purpose": "Canonical accepted cards and delivery status.",
-      "schema": "scripts/archive.py: ARCHIVE_SCHEMA_VERSION and archive_card",
-      "producer": "scripts/archive.py",
-      "consumer_or_final_deliverable": "Replay, deduplication, yield review and final digests",
-      "rebuild_or_restore": "Restore exact private bytes and related evidence; a new collection is a new run.",
-      "retention_rule": {
-        "class": "core",
-        "rule": "Keep canonical observations required by retained digests, replay or current state."
-      }
-    },
-    {
-      "artifact_id": "archive_dedup",
-      "path_pattern": "archive/dedup-state.json",
-      "purpose": "Cross-run duplicate and push-count state.",
-      "schema": "scripts/archive.py: dedup-state mapping",
-      "producer": "scripts/archive.py",
-      "consumer_or_final_deliverable": "Subsequent delivery and duplicate suppression",
-      "rebuild_or_restore": "Restore exact private bytes and related evidence; a new collection is a new run.",
-      "retention_rule": {
-        "class": "core",
-        "rule": "Keep while any source or retained run can replay its identity."
-      }
-    },
-    {
-      "artifact_id": "archive_digests",
-      "path_pattern": "archive/digests/**/*.md",
-      "purpose": "Selected daily human-readable deliverables.",
-      "schema": "scripts/digest.py: build_markdown",
-      "producer": "scripts/run.py",
-      "consumer_or_final_deliverable": "The selected daily archive and delivery receipt links",
-      "rebuild_or_restore": "Restore exact private bytes and related evidence; a new collection is a new run.",
-      "retention_rule": {
-        "class": "core",
-        "rule": "Keep the selected digest while requested or referenced."
-      }
-    },
-    {
-      "artifact_id": "archive_pulls",
-      "path_pattern": "archive/pulls-*.jsonl",
-      "purpose": "Durable collection receipts and yield denominator.",
-      "schema": "scripts/run.py: append_pulls and reference/roster-evolution.md",
-      "producer": "scripts/run.py --sources",
-      "consumer_or_final_deliverable": "Roster yield and rotation cursor reconciliation",
-      "rebuild_or_restore": "Restore exact private bytes and related evidence; a new collection is a new run.",
-      "retention_rule": {
-        "class": "core",
-        "rule": "Keep receipts referenced by active rotation or retained yield reviews."
-      }
-    },
-    {
-      "artifact_id": "archive_collection",
-      "path_pattern": "archive/collection-*.jsonl",
-      "purpose": "Collection coverage and stage outcomes.",
-      "schema": "scripts/run.py: append_collection and reference/push-archive.md",
-      "producer": "scripts/run.py",
-      "consumer_or_final_deliverable": "Completeness scans and source coverage review",
-      "rebuild_or_restore": "Restore exact private bytes and related evidence; a new collection is a new run.",
-      "retention_rule": {
-        "class": "core",
-        "rule": "Keep evidence required to explain retained daily results and unresolved collection gaps."
-      }
-    },
-    {
-      "artifact_id": "archive_pull_errors",
-      "path_pattern": "archive/pull-errors-*.jsonl",
-      "purpose": "Source failure receipts.",
-      "schema": "reference/push-archive.md: pull error receipts",
-      "producer": "scripts/run.py",
-      "consumer_or_final_deliverable": "Source diagnosis and yield interpretation",
-      "rebuild_or_restore": "Restore exact private bytes and related evidence; a new collection is a new run.",
-      "retention_rule": {
-        "class": "core",
-        "rule": "Keep unresolved failures and receipts needed to interpret retained collection reports."
-      }
-    },
-    {
-      "artifact_id": "archive_identity_review",
-      "path_pattern": "archive/identity-sweep-*.json",
-      "purpose": "Monthly roster identity review.",
-      "schema": "reference/roster-evolution.md: identity sweep",
-      "producer": "scripts/identity_sweep.py",
-      "consumer_or_final_deliverable": "Reviewed roster maintenance",
-      "rebuild_or_restore": "Restore exact private bytes and related evidence; a new collection is a new run.",
-      "retention_rule": {
-        "class": "core",
-        "rule": "Keep pending decisions and reports supporting the active roster."
-      }
-    },
-    {
-      "artifact_id": "archive_roster_review",
-      "path_pattern": "archive/roster-review.md",
-      "purpose": "Roster maintenance proposal queue.",
-      "schema": "reference/roster-evolution.md",
-      "producer": "scripts/yield.py",
-      "consumer_or_final_deliverable": "Operator roster review",
-      "rebuild_or_restore": "Restore exact private bytes and related evidence; a new collection is a new run.",
-      "retention_rule": {
-        "class": "core",
-        "rule": "Keep unresolved proposals and decisions supporting the active roster."
-      }
-    },
-    {
-      "artifact_id": "archive_rotation",
-      "path_pattern": "archive/source-rotation/*.json",
-      "purpose": "Frozen source batch and cursor commit evidence.",
-      "schema": "scripts/source_rotation.py: prepare and finalize",
-      "producer": "scripts/source_rotation.py",
-      "consumer_or_final_deliverable": "Retry protection and roster cursor recovery",
-      "rebuild_or_restore": "Restore exact private bytes and related evidence; a new collection is a new run.",
-      "retention_rule": {
-        "class": "core",
-        "rule": "Keep while a logical run identity or cursor transition can be retried."
-      }
-    },
-    {
-      "artifact_id": "archive_handoff_claims",
-      "path_pattern": "archive/finalizations/finalization-*.json",
-      "purpose": "Outer handoff reservation independent of scratch.",
-      "schema": "scripts/finalize_handoff.py: prior_claim and claim_run, schema_version 1",
-      "producer": "scripts/finalize_handoff.py",
-      "consumer_or_final_deliverable": "Handoff retry prevention and workspace compaction",
-      "rebuild_or_restore": "Restore exact private bytes and related evidence; a new collection is a new run.",
-      "retention_rule": {
-        "class": "core",
-        "rule": "Keep completed and uncertain logical-run reservations; scratch cleanup must never remove them."
-      }
-    },
-    {
-      "artifact_id": "archive_delivery_claims",
-      "path_pattern": "archive/delivery-claims/finalization-*.json",
-      "purpose": "Inner driver reservation before delivery.",
-      "schema": "scripts/finalize_handoff.py: claim_run, schema_version 1",
-      "producer": "scripts/run.py",
-      "consumer_or_final_deliverable": "Direct-driver delivery retry prevention",
-      "rebuild_or_restore": "Restore exact private bytes and related evidence; a new collection is a new run.",
-      "retention_rule": {
-        "class": "core",
-        "rule": "Keep completed and uncertain logical-run reservations while those identities can be retried."
-      }
-    },
-    {
-      "artifact_id": "archive_replay_candidates",
-      "path_pattern": "archive/runs/*/candidates.json",
-      "purpose": "Exact candidate input retained for replay.",
-      "schema": "scripts/finalize_handoff.py: validate_handoff and runstore.py: MAX_CANDIDATE_BYTES",
-      "producer": "scripts/runstore.py: promote",
-      "consumer_or_final_deliverable": "Deterministic replay and result diagnosis",
-      "rebuild_or_restore": "Restore exact private bytes and related evidence; a new collection is a new run.",
-      "retention_rule": {
-        "class": "core",
-        "rule": "Keep the compact replay input; do not replace different existing bytes."
-      }
-    },
-    {
-      "artifact_id": "archive_replay_result",
-      "path_pattern": "archive/runs/*/result.json",
-      "purpose": "Compact result of a retained logical run.",
-      "schema": "scripts/run.py: process result and runstore.py: compact",
-      "producer": "scripts/run.py --result-out and runstore.py: promote",
-      "consumer_or_final_deliverable": "Replay interpretation and diagnosis",
-      "rebuild_or_restore": "Restore exact private bytes and related evidence; a new collection is a new run.",
-      "retention_rule": {
-        "class": "core",
-        "rule": "Keep with the corresponding candidate input; preserve older incomplete slices for inspection."
-      }
-    },
-    {
-      "artifact_id": "archive_source_lock",
-      "path_pattern": "archive/.sources.lock",
-      "purpose": "Exclusive source collection ownership.",
-      "schema": "scripts/source_rotation.py: collection_lock",
-      "producer": "scripts/source_rotation.py",
-      "consumer_or_final_deliverable": "Concurrent collectors and recovery",
-      "rebuild_or_restore": "Restore exact private bytes and related evidence; a new collection is a new run.",
-      "retention_rule": {
-        "class": "rebuildable",
-        "rule": "Remove on successful release; inspect the owning operation before recovering a stale lock."
-      },
-      "persistence": "transient",
-      "transient_reason": "Exclusive local collection coordination; durable state lives in roster and receipt artifacts."
-    },
-    {
-      "artifact_id": "archive_workspaces",
-      "path_pattern": "archive/workspaces/*/**",
-      "purpose": "Temporary collection files and unresolved recovery inputs.",
-      "schema": "scripts/finalize_handoff.py and runstore.py: compact",
-      "producer": "scripts/wrapper.ps1 and configured collector",
-      "consumer_or_final_deliverable": "Active collection, finalization and completed-core promotion",
-      "rebuild_or_restore": "Recreate only from the retained exact candidate/result core; never resend an existing logical run.",
-      "retention_rule": {
-        "class": "rebuildable",
-        "rule": "The wrapper compacts only completed runs after exact core preservation and durable claim migration. Missing, uncertain or conflicting evidence blocks deletion."
-      }
-    },
-    {
-      "artifact_id": "archive_logs",
-      "path_pattern": "archive/logs/*",
-      "purpose": "Private runtime diagnostics. The wrapper's in-flight run marker archive/logs/inflight-*.json is machine-local and ignored by Git; it is not restored across machines.",
-      "schema": "scripts/wrapper-common.ps1: logging",
-      "producer": "Runtime wrappers",
-      "consumer_or_final_deliverable": "Current operational diagnosis",
-      "rebuild_or_restore": "Reproduce diagnostics with a new authorized run only after reconciling prior delivery.",
-      "retention_rule": {
-        "class": "rebuildable",
-        "rule": "Keep logs referenced by an unresolved incident or run recovery. For routine logs older than 14 days, review exact paths against active writers, incidents and retained claims; retire only after their necessary final diagnostic conclusion and evidence are retained. Do not copy whole logs into core storage. A budget failure requires review, not automatic TTL or deletion."
-      }
-    },
-    {
-      "artifact_id": "archive_completeness",
-      "path_pattern": "archive/completeness.json",
-      "purpose": "Derived archive completeness report.",
-      "schema": "scripts/completeness.py: scan and report",
-      "producer": "scripts/completeness.py",
-      "consumer_or_final_deliverable": "Operator archive verification",
-      "rebuild_or_restore": "Recompute from retained digest and collection metadata.",
-      "retention_rule": {
-        "class": "rebuildable",
-        "rule": "Replace after a successful new completeness scan; keep unresolved diagnostic evidence until reconciled."
-      }
-    },
-    {
-      "artifact_id": "archive_placeholder",
-      "path_pattern": "archive/.gitkeep",
-      "purpose": "Empty archive scaffolding.",
-      "schema": "Zero-byte placeholder",
-      "producer": "scripts/init_config.py",
-      "consumer_or_final_deliverable": "Git checkout of an initialized empty archive",
-      "rebuild_or_restore": "Recreate an empty placeholder if required.",
-      "retention_rule": {
-        "class": "rebuildable",
-        "rule": "May remove once initialized archive files make the placeholder unnecessary."
       }
     },
     {
@@ -650,20 +479,7 @@
       "path_pattern": "data/archive/.gitkeep",
       "purpose": "Empty archive scaffolding.",
       "schema": "Zero-byte placeholder",
-      "producer": "scripts/init_config.py",
-      "consumer_or_final_deliverable": "Git checkout of an initialized empty archive",
-      "rebuild_or_restore": "Recreate an empty placeholder if required.",
-      "retention_rule": {
-        "class": "rebuildable",
-        "rule": "May remove once initialized archive files make the placeholder unnecessary."
-      }
-    },
-    {
-      "artifact_id": "archive_digest_placeholder",
-      "path_pattern": "archive/digests/.gitkeep",
-      "purpose": "Empty digest-directory scaffolding.",
-      "schema": "Zero-byte placeholder",
-      "producer": "scripts/init_config.py",
+      "producer": "Earlier companion setup; no current writer",
       "consumer_or_final_deliverable": "Git checkout of an initialized empty archive",
       "rebuild_or_restore": "Recreate an empty placeholder if required.",
       "retention_rule": {
@@ -676,7 +492,7 @@
       "path_pattern": "data/archive/digests/.gitkeep",
       "purpose": "Empty digest-directory scaffolding.",
       "schema": "Zero-byte placeholder",
-      "producer": "scripts/init_config.py",
+      "producer": "Earlier companion setup; no current writer",
       "consumer_or_final_deliverable": "Git checkout of an initialized empty archive",
       "rebuild_or_restore": "Recreate an empty placeholder if required.",
       "retention_rule": {
@@ -686,7 +502,7 @@
     },
     {
       "artifact_id": "legacy-run-import-candidates-json",
-      "path_pattern": "archive/imports/legacy-run-20261006/candidates.json",
+      "path_pattern": "data/archive/imports/legacy-run-20261006/candidates.json",
       "purpose": "Historical collection observation retained with its candidate, source and roster context.",
       "schema": "Original legacy JSON/XML producer format; payload schema and replay validity are not revalidated.",
       "producer": "Reviewed migration from an earlier collection workspace.",
@@ -699,7 +515,7 @@
     },
     {
       "artifact_id": "legacy-run-import-sources-json",
-      "path_pattern": "archive/imports/legacy-run-20261006/sources.json",
+      "path_pattern": "data/archive/imports/legacy-run-20261006/sources.json",
       "purpose": "Historical collection observation retained with its candidate, source and roster context.",
       "schema": "Original legacy JSON/XML producer format; payload schema and replay validity are not revalidated.",
       "producer": "Reviewed migration from an earlier collection workspace.",
@@ -712,7 +528,7 @@
     },
     {
       "artifact_id": "legacy-run-import-sources_out-json",
-      "path_pattern": "archive/imports/legacy-run-20261006/sources_out.json",
+      "path_pattern": "data/archive/imports/legacy-run-20261006/sources_out.json",
       "purpose": "Historical collection observation retained with its candidate, source and roster context.",
       "schema": "Original legacy JSON/XML producer format; payload schema and replay validity are not revalidated.",
       "producer": "Reviewed migration from an earlier collection workspace.",
@@ -725,7 +541,7 @@
     },
     {
       "artifact_id": "legacy-run-import-run_out-json",
-      "path_pattern": "archive/imports/legacy-run-20261006/run_out.json",
+      "path_pattern": "data/archive/imports/legacy-run-20261006/run_out.json",
       "purpose": "Historical collection observation retained with its candidate, source and roster context.",
       "schema": "Original legacy JSON/XML producer format; payload schema and replay validity are not revalidated.",
       "producer": "Reviewed migration from an earlier collection workspace.",
@@ -738,7 +554,7 @@
     },
     {
       "artifact_id": "legacy-run-import-qbitai-xml",
-      "path_pattern": "archive/imports/legacy-run-20261006/qbitai.xml",
+      "path_pattern": "data/archive/imports/legacy-run-20261006/qbitai.xml",
       "purpose": "Historical collection observation retained with its candidate, source and roster context.",
       "schema": "Original legacy JSON/XML producer format; payload schema and replay validity are not revalidated.",
       "producer": "Reviewed migration from an earlier collection workspace.",
@@ -751,7 +567,7 @@
     },
     {
       "artifact_id": "legacy-run-import-lane_arxiv-json",
-      "path_pattern": "archive/imports/legacy-run-20261006/lane_arxiv.json",
+      "path_pattern": "data/archive/imports/legacy-run-20261006/lane_arxiv.json",
       "purpose": "Historical collection observation retained with its candidate, source and roster context.",
       "schema": "Original legacy JSON/XML producer format; payload schema and replay validity are not revalidated.",
       "producer": "Reviewed migration from an earlier collection workspace.",
@@ -764,7 +580,7 @@
     },
     {
       "artifact_id": "legacy-run-import-lane_gdelt-json",
-      "path_pattern": "archive/imports/legacy-run-20261006/lane_gdelt.json",
+      "path_pattern": "data/archive/imports/legacy-run-20261006/lane_gdelt.json",
       "purpose": "Historical collection observation retained with its candidate, source and roster context.",
       "schema": "Original legacy JSON/XML producer format; payload schema and replay validity are not revalidated.",
       "producer": "Reviewed migration from an earlier collection workspace.",
@@ -777,7 +593,7 @@
     },
     {
       "artifact_id": "legacy-run-import-lane_hn_ph-json",
-      "path_pattern": "archive/imports/legacy-run-20261006/lane_hn_ph.json",
+      "path_pattern": "data/archive/imports/legacy-run-20261006/lane_hn_ph.json",
       "purpose": "Historical collection observation retained with its candidate, source and roster context.",
       "schema": "Original legacy JSON/XML producer format; payload schema and replay validity are not revalidated.",
       "producer": "Reviewed migration from an earlier collection workspace.",
@@ -790,7 +606,7 @@
     },
     {
       "artifact_id": "legacy-run-import-lane_x_broad-json",
-      "path_pattern": "archive/imports/legacy-run-20261006/lane_x_broad.json",
+      "path_pattern": "data/archive/imports/legacy-run-20261006/lane_x_broad.json",
       "purpose": "Historical collection observation retained with its candidate, source and roster context.",
       "schema": "Original legacy JSON/XML producer format; payload schema and replay validity are not revalidated.",
       "producer": "Reviewed migration from an earlier collection workspace.",
@@ -803,7 +619,7 @@
     },
     {
       "artifact_id": "legacy-run-import-norm_linuxdo-json",
-      "path_pattern": "archive/imports/legacy-run-20261006/norm_linuxdo.json",
+      "path_pattern": "data/archive/imports/legacy-run-20261006/norm_linuxdo.json",
       "purpose": "Historical collection observation retained with its candidate, source and roster context.",
       "schema": "Original legacy JSON/XML producer format; payload schema and replay validity are not revalidated.",
       "producer": "Reviewed migration from an earlier collection workspace.",
@@ -816,7 +632,7 @@
     },
     {
       "artifact_id": "legacy-run-import-norm_qbitai-json",
-      "path_pattern": "archive/imports/legacy-run-20261006/norm_qbitai.json",
+      "path_pattern": "data/archive/imports/legacy-run-20261006/norm_qbitai.json",
       "purpose": "Historical collection observation retained with its candidate, source and roster context.",
       "schema": "Original legacy JSON/XML producer format; payload schema and replay validity are not revalidated.",
       "producer": "Reviewed migration from an earlier collection workspace.",
@@ -829,7 +645,7 @@
     },
     {
       "artifact_id": "legacy-run-import-norm_v2ex-json",
-      "path_pattern": "archive/imports/legacy-run-20261006/norm_v2ex.json",
+      "path_pattern": "data/archive/imports/legacy-run-20261006/norm_v2ex.json",
       "purpose": "Historical collection observation retained with its candidate, source and roster context.",
       "schema": "Original legacy JSON/XML producer format; payload schema and replay validity are not revalidated.",
       "producer": "Reviewed migration from an earlier collection workspace.",
@@ -842,7 +658,7 @@
     },
     {
       "artifact_id": "legacy-run-import-roster_a-json",
-      "path_pattern": "archive/imports/legacy-run-20261006/roster_a.json",
+      "path_pattern": "data/archive/imports/legacy-run-20261006/roster_a.json",
       "purpose": "Historical collection observation retained with its candidate, source and roster context.",
       "schema": "Original legacy JSON/XML producer format; payload schema and replay validity are not revalidated.",
       "producer": "Reviewed migration from an earlier collection workspace.",
@@ -855,7 +671,7 @@
     },
     {
       "artifact_id": "legacy-run-import-roster_b-json",
-      "path_pattern": "archive/imports/legacy-run-20261006/roster_b.json",
+      "path_pattern": "data/archive/imports/legacy-run-20261006/roster_b.json",
       "purpose": "Historical collection observation retained with its candidate, source and roster context.",
       "schema": "Original legacy JSON/XML producer format; payload schema and replay validity are not revalidated.",
       "producer": "Reviewed migration from an earlier collection workspace.",
@@ -868,7 +684,7 @@
     },
     {
       "artifact_id": "legacy-run-import-roster_c-json",
-      "path_pattern": "archive/imports/legacy-run-20261006/roster_c.json",
+      "path_pattern": "data/archive/imports/legacy-run-20261006/roster_c.json",
       "purpose": "Historical collection observation retained with its candidate, source and roster context.",
       "schema": "Original legacy JSON/XML producer format; payload schema and replay validity are not revalidated.",
       "producer": "Reviewed migration from an earlier collection workspace.",
@@ -881,7 +697,7 @@
     },
     {
       "artifact_id": "legacy-run-import-v2ex_hot-json",
-      "path_pattern": "archive/imports/legacy-run-20261006/v2ex_hot.json",
+      "path_pattern": "data/archive/imports/legacy-run-20261006/v2ex_hot.json",
       "purpose": "Historical collection observation retained with its candidate, source and roster context.",
       "schema": "Original legacy JSON/XML producer format; payload schema and replay validity are not revalidated.",
       "producer": "Reviewed migration from an earlier collection workspace.",
@@ -894,7 +710,7 @@
     },
     {
       "artifact_id": "legacy-run-import-v2ex_latest-json",
-      "path_pattern": "archive/imports/legacy-run-20261006/v2ex_latest.json",
+      "path_pattern": "data/archive/imports/legacy-run-20261006/v2ex_latest.json",
       "purpose": "Historical collection observation retained with its candidate, source and roster context.",
       "schema": "Original legacy JSON/XML producer format; payload schema and replay validity are not revalidated.",
       "producer": "Reviewed migration from an earlier collection workspace.",
@@ -907,7 +723,7 @@
     },
     {
       "artifact_id": "legacy-run-import-run_err-txt",
-      "path_pattern": "archive/imports/legacy-run-20261006/run_err.txt",
+      "path_pattern": "data/archive/imports/legacy-run-20261006/run_err.txt",
       "purpose": "Empty stderr placeholder from the reviewed historical import.",
       "schema": "Zero-byte stderr text observed by metadata only.",
       "producer": "Earlier collection command; reviewed migration.",
@@ -920,7 +736,7 @@
     },
     {
       "artifact_id": "legacy-run-import-sources_err-txt",
-      "path_pattern": "archive/imports/legacy-run-20261006/sources_err.txt",
+      "path_pattern": "data/archive/imports/legacy-run-20261006/sources_err.txt",
       "purpose": "Empty stderr placeholder from the reviewed historical import.",
       "schema": "Zero-byte stderr text observed by metadata only.",
       "producer": "Earlier collection command; reviewed migration.",
@@ -932,55 +748,12 @@
       }
     },
     {
-      "artifact_id": "data_config_roster",
-      "path_pattern": "data/roster.json",
-      "purpose": "Private installation configuration.",
-      "schema": "CONFIG.md: What You Author (roster.json); roster.py validate_roster",
-      "producer": "scripts/init_config.py and reviewed operator configuration",
-      "consumer_or_final_deliverable": "scripts/lib.py, roster.py and configured collection sources",
-      "rebuild_or_restore": "Restore the reviewed private configuration and its version history.",
-      "retention_rule": {
-        "class": "core",
-        "rule": "Keep the active configuration; retire only after its replacement and consumers are verified."
-      }
-    },
-    {
-      "artifact_id": "data_roster_rotation_lock",
-      "path_pattern": "data/roster.json.rotation.lock",
-      "purpose": "Protect an in-progress roster cursor update.",
-      "schema": "scripts/source_rotation.py: collection_lock",
-      "producer": "scripts/source_rotation.py",
-      "consumer_or_final_deliverable": "Concurrent collectors and recovery after interruption",
-      "rebuild_or_restore": "Inspect the cursor and durable receipts before releasing an abandoned lock.",
-      "retention_rule": {
-        "class": "rebuildable",
-        "rule": "Remove on successful release; inspect the owning operation before recovering a stale lock."
-      },
-      "persistence": "transient",
-      "transient_reason": "Exclusive local collection coordination; durable state lives in roster and receipt artifacts."
-    },
-    {
       "artifact_id": "atomic-staging",
       "path_pattern": ".staging/atomic-*.partial",
       "purpose": "Atomic JSON and ledger replacement staging",
       "schema": "Producer-owned ordinary file; never executable configuration.",
       "producer": "source_rotation.atomic_bytes",
       "consumer_or_final_deliverable": "Atomic publication of the declared final artifact",
-      "rebuild_or_restore": "Recreate through the producer after resolving an interrupted operation.",
-      "retention_rule": {
-        "class": "rebuildable",
-        "rule": "Keep while the owning operation is active; inspect interrupted operations before removing residual files."
-      },
-      "persistence": "transient",
-      "transient_reason": "Local transaction coordination or atomic staging; the committed destination is the recoverable record."
-    },
-    {
-      "artifact_id": "dedup-staging",
-      "path_pattern": "archive/.dedup-state-*.tmp",
-      "purpose": "Prepared dedup state during opportunity append",
-      "schema": "Producer-owned ordinary file; never executable configuration.",
-      "producer": "archive.archive_card",
-      "consumer_or_final_deliverable": "Dedup replacement after the durable observation append",
       "rebuild_or_restore": "Recreate through the producer after resolving an interrupted operation.",
       "retention_rule": {
         "class": "rebuildable",
@@ -1006,7 +779,7 @@
     },
     {
       "artifact_id": "legacy-log-compressed",
-      "path_pattern": "archive/logs/legacy-user-root-20261006/*.log.gz",
+      "path_pattern": "data/archive/logs/legacy-user-root-20261006/*.log.gz",
       "purpose": "Lossless compact representation of existing inactive legacy diagnostics.",
       "schema": "RFC 1952 gzip; compression.json binds the original bytes.",
       "producer": "Explicit owner-reviewed offline compression; never a runtime logger.",
@@ -1019,7 +792,7 @@
     },
     {
       "artifact_id": "legacy-log-compression-index",
-      "path_pattern": "archive/logs/legacy-user-root-20261006/compression.json",
+      "path_pattern": "data/archive/logs/legacy-user-root-20261006/compression.json",
       "purpose": "Current exact-byte recovery index for compressed legacy diagnostics.",
       "schema": "JSON, schema_version 1: source_commit, contract_sha256, original_recovery_ref, optional original_recovery_is_exact_bytes and exact_bytes_commit, entries[] of {original, original_bytes, original_sha256, compressed, compressed_bytes, compressed_sha256, original_retired}",
       "producer": "Explicit owner-reviewed offline compression.",
@@ -1032,12 +805,7 @@
     }
   ],
   "protected_paths": [
-    "roster.json.rotation.lock",
-    "archive/workspaces/**",
-    "archive/finalizations/**",
-    "archive/delivery-claims/**",
-    "archive/**/*.lock",
-    "archive/**/*.pid",
+    "data/roster-state.json.rotation.lock",
     "data/archive/workspaces/**",
     "data/archive/finalizations/**",
     "data/archive/delivery-claims/**",
