@@ -1,5 +1,9 @@
 # daily-hotspots
 
+<!-- generated:languages -->
+**English** | [简体中文](README_CN.md)
+<!-- /generated:languages -->
+
 A daily business-opportunity radar for product builders: it collects source evidence, ranks
 corroborated opportunities, sends one headlines message to Discord and keeps the full record in a
 private archive.
@@ -11,8 +15,6 @@ private archive.
 [![Config Schema: v1](https://img.shields.io/badge/Config%20Schema-v1-informational)](CONFIG.md)
 [![Built with: skill-smith](https://img.shields.io/badge/Built%20with-skill--smith-blueviolet)](https://github.com/DaizeDong/skill-smith)
 <!-- /generated:badges -->
-
-[English](README.md) | [中文版](README_CN.md)
 
 ## What It Is
 
@@ -36,9 +38,11 @@ In Claude Code, say "跑一下 daily-hotspots", "今天有什么前沿商业机�
 
 ## Install
 
+<!-- generated:install -->
 ```text
 /plugin install github:DaizeDong/daily-hotspots
 ```
+<!-- /generated:install -->
 
 The skill also needs:
 
@@ -76,11 +80,12 @@ Scheduled operation is optional. The tasks are declared in
 
 ## Documentation
 
-- [PHILOSOPHY.md](PHILOSOPHY.md)
+<!-- generated:docs -->
 - [CONFIG.md](CONFIG.md)
 - [DATA.md](DATA.md)
+- [PHILOSOPHY.md](PHILOSOPHY.md)
 - [ROADMAP.md](ROADMAP.md)
-- [README_CN.md](README_CN.md)
+<!-- /generated:docs -->
 
 ## Acknowledgements and Citation
 

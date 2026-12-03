@@ -13,11 +13,9 @@
     },
     "ROADMAP.md": {
       "why": "committed public work"
-    },
-    "README_CN.md": {
-      "why": "Chinese-facing repo"
     }
   },
   "pending": {},
-  "declined": {}
+  "declined": {},
+  "creator_language": "zh-CN"
 }
