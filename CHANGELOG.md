@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.0.3] - 2026-12-02
+
+- README_CN.md is a full Simplified Chinese README, `creator_language` is recorded as zh-CN in `.skill-profile.json`, and both READMEs carry the language switcher and rendered install and docs blocks.
+
 ## [2.0.2] - 2026-12-02
 
 - The task-health artifacts in `automation/tasks.json` point at `${COMPANION_ROOT}/data/archive/...`, where migration 0001 moved the archive, so the digest, roster-review and completeness checks see fresh files again.
