@@ -1,5 +1,15 @@
 # Changelog
 
+## [3.0.0] - 2026-12-04
+
+- The companion follows `layout.json`, one tree with a description on every node, designed from what the skill does; `storage.contract.json` is gone. Code reaches every file by address through `scripts/store.py` (`store.py path <address>` for the wrappers), never by building a path.
+- Each daily run keeps everything about itself in `data/runs/<date>/`: the frozen source batch (`sources.json`), the handoff and delivery claims (`handoff.json`, `delivery.json`, formerly hashed files in three folders), the replay files, the wrapper log (`log.txt`) and the workspace.
+- Monthly ledgers move to `data/sources/{pulls,observations,errors}/<month>.jsonl`; roster state, review and identity sweeps to `data/roster/`; digests to `data/digests/`; imports from before the companion to `data/legacy/`.
+- Locks, the in-flight marker and the yield and identity-sweep logs are machine-local under `%LOCALAPPDATA%/skill-local/`.
+- The salt is `secrets/pseudonym-salt` (`node:pseudonym-salt`); the identity sweep's credential map is `config/task-secrets.json`, and `automation/tasks.json` and its health artifacts point at the new paths.
+- `--archive-dir` becomes `--companion` (the companion root) in `run.py`, `yield.py`, `runstore.py` and `completeness.py`; `DAILY_HOTSPOTS_RUN_ROOT` and `DAILY_HOTSPOTS_DATA_DIR` are retired.
+- Config schema 1 -> 2: migration 0002 moves an existing companion. Pause the tasks and the nightly companion sync, run `config_cli.py migrate`, then `--apply`, regenerate the companion README and commit in the companion.
+
 ## [2.0.3] - 2026-12-02
 
 - README_CN.md is a full Simplified Chinese README, `creator_language` is recorded as zh-CN in `.skill-profile.json`, and both READMEs carry the language switcher and rendered install and docs blocks.
