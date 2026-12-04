@@ -11,7 +11,7 @@ The daily wrapper commits, rebases and pushes the archive and the roster state a
 ## First Setup
 
 <!-- generated:config-setup -->
-Discovery: `--config-dir`, then `DAILY_HOTSPOTS_CONFIG`, then `DAILY_HOTSPOTS_DATA_DIR` when it ends in `data`, then a proven sibling `daily-hotspots-config`.
+Discovery: `--config-dir`, then `DAILY_HOTSPOTS_CONFIG`, then a proven sibling `daily-hotspots-config`; `DAILY_HOTSPOTS_DATA_DIR` is retired and refused.
 
 ```bash
 python skills/daily-hotspots/scripts/config_cli.py init --config-dir <private-clone>
