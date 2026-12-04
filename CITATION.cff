@@ -5,7 +5,7 @@ type: software
 authors:
   - alias: DaizeDong
 abstract: "Daily business-opportunity radar with source validation, cross-day deduplication, one ranked daily headline message and private archives."
-version: "3.0.1"
+version: "3.0.2"
 date-released: "2026-12-04"
 license: MIT
 repository-code: "https://github.com/DaizeDong/daily-hotspots"
