@@ -13,7 +13,7 @@ import sys
 from private_storage import authorize_write, prove
 from push_card import preview_mode
 from source_rotation import atomic_json
-from runstore import MAX_CANDIDATE_BYTES, finalization_dir
+from runstore import MAX_CANDIDATE_BYTES, handoff_claim
 
 
 def validate_handoff(run_dir: Path, run_id: str, nonce: str) -> bytes:
@@ -44,9 +44,9 @@ def validate_handoff(run_dir: Path, run_id: str, nonce: str) -> bytes:
     return data
 
 
-def prior_claim(run_id: str, claim_dir: Path):
-    """Read the durable reservation for a logical run, or None."""
-    path = prove(claim_dir/('finalization-' + hashlib.sha256(run_id.encode()).hexdigest() + '.json'))
+def prior_claim(run_id: str, claim_path: Path):
+    """Read the durable reservation for a logical run (its handoff or delivery claim), or None."""
+    path = prove(claim_path)
     if not path.exists():
         return None
     if not path.is_file() or path.stat().st_size > 8192:
@@ -61,7 +61,7 @@ def prior_claim(run_id: str, claim_dir: Path):
     return path, row
 
 
-def claim_run(run_dir: Path, run_id: str, nonce: str, data: bytes, *, claim_dir=None):
+def claim_run(claim_path: Path, run_id: str, nonce: str, data: bytes):
     """Permanently reserve a logical run before the driver can attempt delivery.
 
     The content hash and nonce are provenance, not retry credentials. A crash,
@@ -69,18 +69,15 @@ def claim_run(run_dir: Path, run_id: str, nonce: str, data: bytes, *, claim_dir=
     """
     if not run_id or not run_id.strip():
         raise ValueError('finalization run_id must be nonempty text')
-    claim_dir = prove(claim_dir) if claim_dir is not None else run_dir
-    prior = prior_claim(run_id, claim_dir)
-    path = authorize_write(claim_dir / ('finalization-' + hashlib.sha256(run_id.encode()).hexdigest() + '.json'))
-    if path.parent != claim_dir:
-        raise ValueError('finalization record escaped its proved claim directory')
+    path = authorize_write(claim_path)
+    prior = prior_claim(run_id, path)
     record = {'schema_version': 1, 'run_id': run_id, 'nonce': nonce,
               'candidate_sha256': hashlib.sha256(data).hexdigest(), 'state': 'uncertain'}
     if prior is not None:
         conflict = prior[1]['candidate_sha256'] != record['candidate_sha256']
         raise ValueError('conflicting content for logical run; inspection required' if conflict else
                          'logical run already finalized or uncertain; inspection required')
-    claim_dir.mkdir(parents=True, exist_ok=True)
+    path.parent.mkdir(parents=True, exist_ok=True)
     try:
         with path.open('x', encoding='utf-8') as stream:
             json.dump(record, stream)
@@ -108,8 +105,7 @@ def main(argv=None):
         data = validate_handoff(run_dir, args.run_id, args.nonce)
         if not args.dry_run:
             snapshot = authorize_write(run_dir / ('finalize-' + args.nonce + '.json'))
-            claim, record = claim_run(run_dir, args.run_id, args.nonce, data,
-                                      claim_dir=finalization_dir())
+            claim, record = claim_run(handoff_claim(args.run_id), args.run_id, args.nonce, data)
             snapshot = authorize_write(snapshot)
             if snapshot.parent != run_dir:
                 raise ValueError('finalization snapshot must remain inside the proved run workspace')

@@ -10,7 +10,7 @@
 [![Claude Code: Skill](https://img.shields.io/badge/Claude%20Code-Skill-D97757)](https://docs.claude.com/en/docs/claude-code/skills)
 [![Version: v2.0.3](https://img.shields.io/badge/Version-v2.0.3-blue)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green)](LICENSE)
-[![Config Schema: v1](https://img.shields.io/badge/Config%20Schema-v1-informational)](CONFIG.md)
+[![Config Schema: v2](https://img.shields.io/badge/Config%20Schema-v2-informational)](CONFIG.md)
 [![Built with: skill-smith](https://img.shields.io/badge/Built%20with-skill--smith-blueviolet)](https://github.com/DaizeDong/skill-smith)
 <!-- /generated:badges -->
 
@@ -34,7 +34,7 @@ daily-hotspots 是一个 Claude Code skill，每天的节奏、关注清单、�
 
 另外还需要这几样：
 
-- **一个私有伴生仓**，存放配置和每次运行的全部产出；没有它，写入会直接失败。先建一个空的私有仓库并克隆下来，再运行 `python skills/daily-hotspots/scripts/config_cli.py init --config-dir <clone>`。每项设置、默认值和配置步骤见 [CONFIG.md](CONFIG.md)，目录布局见 [storage.contract.json](storage.contract.json)，写入与中断恢复见 [DATA.md](DATA.md)。
+- **一个私有伴生仓**，存放配置和每次运行的全部产出；没有它，写入会直接失败。先建一个空的私有仓库并克隆下来，再运行 `python skills/daily-hotspots/scripts/config_cli.py init --config-dir <clone>`。每项设置、默认值和配置步骤见 [CONFIG.md](CONFIG.md)，目录树见 [layout.json](layout.json)（每个文件一个带说明的节点），写入与中断恢复见 [DATA.md](DATA.md)。
 - **Python 依赖**：`pip install -r requirements.txt`（jsonschema），以及运行时解析器 `pip install -e "$(git config --get fleet.guards)"`。
 - **兄弟 skill**，从各自的仓库安装，再链接到你的 skills 目录下（默认 `~/.claude/skills`）。体检脚本会检查它们能不能找到，但不负责安装。
 

@@ -9,7 +9,7 @@ Nothing in this fleet asked that question. Two mechanisms look like they do:
     is LIVENESS. It answers "did something happen recently", and the moment one good day lands,
     every older hole stops being reported forever. Measured 2026-08-28: 31 digests across a 45 day
     span, 14 days with no digest at all, and the monitor green the whole time.
-  * wrapper.ps1's artifact probe asked whether archive/pulls-*.jsonl carried today's run_id. That
+  * wrapper.ps1's artifact probe asked whether the pulls node carried today's run_id. That
     ledger is written by `run.py --sources`, which returns before process() ever runs, so it proves
     collection BEGAN and nothing else. 2026-07-22: 142 pulls lines, no digest, "run end rc=0".
 
@@ -41,11 +41,11 @@ EXIT CODES
        error) stays distinguishable from every answer this tool is capable of giving.
 
 USAGE
-    python completeness.py --archive-dir <path/to/archive> [--start YYYY-MM-DD] [--end YYYY-MM-DD]
+    python completeness.py [--companion <root>] [--start YYYY-MM-DD] [--end YYYY-MM-DD]
                            [--json] [--report <path>]
 
-    With no --archive-dir it resolves the private companion repo through the same reader seam the
-    rest of the skill uses (archive.find_archive_dir -> fleet_guards.runtime). With no --start it
+    With no --companion it resolves the private companion repo through the same seam the rest of
+    the skill uses (store.py -> fleet_guards.runtime) and scans its `digests` node. With no --start it
     anchors on the EARLIEST digest present, which is the first day this install ever published.
     With no --end it stops at YESTERDAY (UTC), because today's digest is legitimately not written
     until the daily run finishes and flagging it would make the scanner cry wolf every morning.
@@ -110,46 +110,30 @@ def _parse_date(s: str, what: str) -> date:
 
 
 def resolve_archive(explicit: str | None) -> Path:
-    """The archive directory, or CannotCheck saying which resolution failed.
+    """The `digests` directory of the companion, or CannotCheck saying which resolution failed.
 
-    An explicit path is honoured as given (it is a diagnostic run over a directory the operator is
-    pointing at). With nothing explicit it goes through archive.find_archive_dir, the same reader
-    seam every other reader in this skill uses, so this tool cannot end up looking at a different
-    archive than the pipeline writes to. An uninitialized install resolves to nothing and that is
-    CANNOT CHECK, never "complete": a tool that has never been configured has not published zero
-    holes, it has published nothing.
+    With no explicit companion it resolves through store.py, the same seam every other reader in
+    this skill uses, so this tool cannot end up looking at a different archive than the pipeline
+    writes to. An uninitialized install resolves to nothing and that is CANNOT CHECK, never
+    "complete": a tool that has never been configured has not published zero holes, it has
+    published nothing.
     """
-    if explicit:
-        p = Path(explicit).expanduser()
-        if not p.exists():
-            raise CannotCheck("archive dir does not exist: %s" % p)
-        if not p.is_dir():
-            raise CannotCheck("archive dir is not a directory: %s" % p)
-        return p
     try:
-        from archive import find_archive_dir
+        import store
+        found = store.root(explicit)
     except Exception as e:
-        raise CannotCheck("cannot import the archive resolver (%s); pass --archive-dir" % e)
-    try:
-        p = find_archive_dir(None)
-    except Exception as e:
-        raise CannotCheck("the archive resolver refused to resolve a dir: %s" % e)
-    if p is None:
+        raise CannotCheck("the companion resolver refused to resolve a root: %s" % e)
+    if found is None:
         raise CannotCheck(
             "daily-hotspots has no private companion config, so there is no archive to scan. "
             "This is the correct state for a freshly cloned public skill. Set "
-            "DAILY_HOTSPOTS_CONFIG, or pass --archive-dir for a one-off run. It is NOT a clean "
+            "DAILY_HOTSPOTS_CONFIG, or pass --companion for a one-off run. It is NOT a clean "
             "bill of health and is not reported as one.")
-    p = Path(p)
-    if not p.exists():
-        raise CannotCheck("the resolved archive dir does not exist: %s" % p)
-    if not p.is_dir():
-        raise CannotCheck("the resolved archive dir is not a directory: %s" % p)
-    return p
+    return store.directory("digests", found)
 
 
 def scan_digests(archive: Path):
-    """Enumerate archive/digests/<yyyy>/<date>.md. Returns (present, empty).
+    """Enumerate the digests node, <yyyy>/<date>.md. Returns (present, empty).
 
     `present` is the set of dates whose digest exists AND carries bytes. `empty` is the sorted list
     of dates whose digest file exists at zero length; those are counted as HOLES, not as days. An
@@ -160,11 +144,11 @@ def scan_digests(archive: Path):
     question it was asked, and answering it anyway with whatever was readable is how a scan of half
     a directory gets reported as a scan of all of it.
     """
-    root = archive / "digests"
+    root = archive
     if not root.exists():
         raise CannotCheck(
-            "no digests/ tree under %s. Nothing has ever been published here, or this is not the "
-            "archive dir. Either way no day was examined." % archive)
+            "no digests directory at %s. Nothing has ever been published here, or this is not the "
+            "companion. Either way no day was examined." % archive)
     if not root.is_dir():
         raise CannotCheck("%s exists but is not a directory, so it cannot be enumerated" % root)
 
@@ -271,9 +255,9 @@ def build_parser() -> argparse.ArgumentParser:
         prog="completeness.py",
         description="Name the days with no daily-hotspots digest. Exit 0 complete, 3 holes, "
                     "2 could not check, 4 report write failed.")
-    p.add_argument("--archive-dir", default=None,
-                   help="the archive dir (the one holding digests/). Default: resolved through "
-                        "the private companion repo, same as every other reader.")
+    p.add_argument("--companion", default=None,
+                   help="companion root. Default: resolved like every other reader "
+                        "(DAILY_HOTSPOTS_CONFIG, then the sibling clone).")
     p.add_argument("--start", default=None,
                    help="first date to require, YYYY-MM-DD. Default: the earliest digest present.")
     p.add_argument("--end", default=None,
@@ -288,7 +272,7 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv=None) -> int:
     args = build_parser().parse_args(argv)
     try:
-        archive = resolve_archive(args.archive_dir)
+        archive = resolve_archive(args.companion)
         present, empty = scan_digests(archive)
         d0, d1 = choose_range(present, args.start, args.end)
         days = enumerate_days(d0, d1)
@@ -308,7 +292,7 @@ def main(argv=None) -> int:
     missing = [d.isoformat() for d in days if d not in present]
     doc = {
         "status": "holes" if missing else "complete",
-        "archive_dir": str(archive),
+        "digests_dir": str(archive),
         "range_start": d0.isoformat(),
         "range_end": d1.isoformat(),
         "days_checked": len(days),

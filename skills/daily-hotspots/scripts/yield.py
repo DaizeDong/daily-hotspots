@@ -5,8 +5,8 @@ Replays the append-only archive (ZERO new state store, Approach A) to keep the X
 the community sources honest over time:
 
   numerator   = archive evidence tagged ``origin_handle`` / ``origin_source`` that reached a
-                pushed/archived card (``archive/opportunities.jsonl``).
-  denominator = per-run per-handle/source pulled-count log (``archive/pulls-*.jsonl``); one line
+                pushed/archived card (the ``opportunities`` node).
+  denominator = per-run per-handle/source pulled-count log (the ``pulls`` node); one line
                 per (run, handle/source), so the count of lines is the number of pull events.
   yield[X]    = contributions[X] / pulls[X] over a rolling window (default 30 days).
 
@@ -18,7 +18,7 @@ addition is human-gated):
     via roster.set_enabled (``enabled=false``, never a delete, reversible), logged with reason and
     stats.
   * PROPOSE-ADD (section 8): handles that appear in evidence but are NOT in the roster, ranked by
-    frequency, are written to ``archive/roster-review.md`` for a human to approve. NEVER auto-added.
+    frequency, are written to the roster review for a human to approve. NEVER auto-added.
 
 Anti-self-deception guardrails (section 9), all enforced here:
   * only auto-PRUNE, never auto-ADD (no echo-chamber self-reinforcement);
@@ -30,7 +30,7 @@ Anti-self-deception guardrails (section 9), all enforced here:
     NOT 0) and is excluded from prune consideration.
 
 The compute core is PURE (clock/network-free) so the acceptance-gate suite can byte-compare;
-archive/roster I/O is isolated at the edges and never touches the live config in report-only mode.
+ledger and roster I/O is isolated at the edges and never touches the live config in report-only mode.
 """
 from __future__ import annotations
 
@@ -44,7 +44,7 @@ from pathlib import Path
 
 from lib import iso, load_config, now_utc, parse_ts, schema_defaults
 from roster import entries_of, find_entry, load_roster, normalize_handle, save_roster, set_enabled
-from archive import resolve_archive_dir
+import store
 
 # --------------------------------------------------------------------------- config surface
 
@@ -297,7 +297,7 @@ def pull_origin(line) -> tuple | None:
 def _opp_id(rec) -> str:
     """Per-OPPORTUNITY identity for numerator dedup, the yield engine counts "once per card" (§8).
 
-    ``opportunities.jsonl`` is append-only and a RESURFACED card is re-archived every day it
+    ``opportunities`` is append-only and a RESURFACED card is re-archived every day it
     re-surfaces (archive._jsonl_record stamps a fresh ``last_seen``), so ONE opportunity becomes many
     lines sharing a single ``opportunity_id`` / ``canonical_key``. Counting raw lines would
     triple-count one story, inflating a rostered handle's yield and pushing a non-roster handle over
@@ -357,7 +357,7 @@ def pre_viral_observability(records, now, ycfg: dict) -> dict:
     The guard spares a rostered handle that surfaced a founder's post below the keyword faves floor.
     It can only ever fire if the ARCHIVED evidence carries an engagement count (one of ``_FAVE_KEYS``).
     On the live archive it does NOT: the collect layer tags ``origin_handle`` but drops the fave count
-    before ``archive/opportunities.jsonl`` is written, so every origin evaluates ``pre_viral == 0`` and
+    before the ``opportunities`` node is written, so every origin evaluates ``pre_viral == 0`` and
     the guard has never spared anything. A guard that cannot fire but LOOKS like protection is worse
     than no guard, so its liveness is now MEASURED and reported on every pass:
 
@@ -855,7 +855,7 @@ def _md_cell(s) -> str:
 
 
 def render_review_md(report: dict) -> str:
-    """Render ``archive/roster-review.md`` from a run_yield report (human approves; engine proposes).
+    """Render the roster review from a run_yield report (human approves; engine proposes).
 
     Deterministic and sorted: a propose-add table, a recently-pruned (reversible / un-prune) log,
     and any suggested topic_filters. All content is DATA about the roster, never instructions."""
@@ -932,7 +932,7 @@ def render_review_md(report: dict) -> str:
     lines.append("")
     lines.append("Every handle below is disabled RIGHT NOW: either the owner set enabled=false in "
                  "config/roster.json, or a prune is recorded under `suppressed` in "
-                 "data/roster-state.json (delete that key to un-prune). A decision that was only "
+                 "data/roster/state.json (delete that key to un-prune). A decision that was only "
                  "proposed this pass is not here; it is in the proposed-prunes block above.")
     lines.append("")
     # Every CURRENTLY-disabled handle, so a prune applied in a PRIOR run stays discoverable for
@@ -1226,7 +1226,7 @@ def read_jsonl_audited(p: Path, row_kind='opportunity') -> tuple:
     ``contributions <= floor`` with ``floor == 0``, so a numerator of "we could not read the file"
     is arithmetically identical to "this handle produced nothing" and prunes the roster on the
     strength of a missing file. Reproduced: the real pulls logs plus the real roster, with
-    ``opportunities.jsonl`` simply absent, produced a byte-identical 23-handle prune list to the live
+    ``opportunities`` simply absent, produced a byte-identical 23-handle prune list to the live
     run that had 112 contributions. The numerator has to be able to say "I do not know".
 
     ``status`` is::
@@ -1283,31 +1283,29 @@ def _read_jsonl(p: Path) -> list:
     return read_jsonl_audited(p)[0]
 
 
-def load_opportunities_audited(archive_dir: str | None = None) -> tuple:
+def load_opportunities_audited(companion: str | None = None) -> tuple:
     """``(records, status)`` for the NUMERATOR ledger. Use this on any path that can prune."""
-    return read_jsonl_audited(resolve_archive_dir(archive_dir) / "opportunities.jsonl")
+    return read_jsonl_audited(store.path("opportunities", companion))
 
 
-def load_opportunities(archive_dir: str | None = None) -> list:
-    """Read all archived card records from ``archive/opportunities.jsonl`` (never raises on absence).
+def load_opportunities(companion: str | None = None) -> list:
+    """Read all archived card records from the `opportunities` node (never raises on absence).
 
     Records only, so an absent file is indistinguishable from an empty one. Any caller that can act
     on the result (prune) MUST use ``load_opportunities_audited`` instead."""
-    return load_opportunities_audited(archive_dir)[0]
+    return load_opportunities_audited(companion)[0]
 
 
-def load_pulls_audited(archive_dir: str | None = None) -> tuple:
+def load_pulls_audited(companion: str | None = None) -> tuple:
     """``(lines, status)`` for the DENOMINATOR ledger, merged across every monthly file.
 
     The merged status is the WORST per-file state (corrupt beats ok, unreadable beats corrupt) plus
     the per-file statuses, so a single bad month is visible instead of averaged away."""
-    base = resolve_archive_dir(archive_dir)
+    store.require(companion)
+    base = store.path("sources", companion)
     lines: list = []
     files: list = []
-    if not base.is_dir():
-        return lines, {"state": READ_ABSENT, "dir": str(base), "files": files,
-                       "records": 0, "bad_lines": 0, "decode_clean": True}
-    for p in sorted(base.glob("pulls-*.jsonl")):
+    for p, _month in sorted(store.entries("pulls", companion), key=lambda e: e[0]):
         rows, st = read_jsonl_audited(p, row_kind="pull")
         lines.extend(rows)
         files.append(st)
@@ -1324,17 +1322,17 @@ def load_pulls_audited(archive_dir: str | None = None) -> tuple:
                    "decode_clean": all(f["decode_clean"] for f in files)}
 
 
-def load_pulls(archive_dir: str | None = None) -> list:
-    """Read the denominator: every ``archive/pulls-*.jsonl`` line across months, in file order."""
-    return load_pulls_audited(archive_dir)[0]
+def load_pulls(companion: str | None = None) -> list:
+    """Read the denominator: every `pulls` entry across months, in file order."""
+    return load_pulls_audited(companion)[0]
 
 
-def write_review(md: str, archive_dir: str | None = None) -> Path:
-    """Write the propose-add / pruned review queue to ``archive/roster-review.md`` (utf-8, LF)."""
-    base = resolve_archive_dir(archive_dir)
+def write_review(md: str, companion: str | None = None) -> Path:
+    """Write the propose-add / pruned review queue, the `roster-review` node (utf-8, LF)."""
     from private_storage import prove_report
     from source_rotation import atomic_bytes
-    p = prove_report(base / "roster-review.md")
+    p = prove_report(store.path("roster-review", companion))
+    p.parent.mkdir(parents=True, exist_ok=True)
     atomic_bytes(p, md.encode('utf-8'))
     return p
 
@@ -1372,15 +1370,15 @@ def register_yield_item(ledger, week: str | None = None, summary: str = "", now=
 def main(argv: list | None = None) -> int:
     """Weekly yield pass. Default is REPORT-ONLY (prints the JSON report, writes nothing).
 
-    Flags: ``--apply`` also suppresses pruned handles in data/roster-state.json; ``--write-review``
-    also writes archive/roster-review.md; ``--archive-dir`` / ``--roster`` override the config-dir
+    Flags: ``--apply`` also suppresses pruned handles in data/roster/state.json; ``--write-review``
+    also writes the roster review; ``--companion`` / ``--roster`` override the config-dir
     probe (used by tests / dry runs so the live companion is never touched implicitly)."""
     import argparse
     ap = argparse.ArgumentParser(description="daily-hotspots signal-yield engine")
-    ap.add_argument("--archive-dir", default=None)
+    ap.add_argument("--companion", default=None, help="companion root")
     ap.add_argument("--roster", default=None)
-    ap.add_argument("--apply", action="store_true", help="apply auto-prune as reversible suppressions in data/roster-state.json")
-    ap.add_argument("--write-review", action="store_true", help="write archive/roster-review.md")
+    ap.add_argument("--apply", action="store_true", help="apply auto-prune as reversible suppressions in data/roster/state.json")
+    ap.add_argument("--write-review", action="store_true", help="write the roster review (data/roster/review.md)")
     ap.add_argument("--user-info", default=None,
                     help="path to a get_user_info sweep JSON {handle: info} -> identity flags (§9)")
     args = ap.parse_args(argv if argv is not None else sys.argv[1:])
@@ -1389,8 +1387,8 @@ def main(argv: list | None = None) -> int:
     roster = load_roster(path=args.roster)
     # AUDITED reads: the CLI is the path that can write the roster state, so it is the path that must be
     # able to say "I could not read the numerator" instead of quietly treating it as zero.
-    records, num_status = load_opportunities_audited(args.archive_dir)
-    pulls, den_status = load_pulls_audited(args.archive_dir)
+    records, num_status = load_opportunities_audited(args.companion)
+    pulls, den_status = load_pulls_audited(args.companion)
     if pulls and num_status["state"] not in NUMERATOR_TRUSTED:
         print(f"[daily-hotspots] WARNING: numerator ledger {num_status.get('path')} is "
               f"{num_status['state']} ({num_status.get('error') or 'no error detail'}; "
@@ -1412,7 +1410,7 @@ def main(argv: list | None = None) -> int:
     if args.apply and report.get("applied"):
         save_roster(roster, path=args.roster)
     if args.write_review:
-        write_review(render_review_md(report), args.archive_dir)
+        write_review(render_review_md(report), args.companion)
 
     print(json.dumps(report, ensure_ascii=False))
     return 0

@@ -20,7 +20,7 @@
       "checks": [
         {"id": "digest", "required": true,
          "health": {"label": "daily-hotspots digest (daily 08:07)", "max_age_hours": 30,
-                    "artifact": "${COMPANION_ROOT}/data/archive/digests", "artifact_max_age_hours": 30}}
+                    "artifact": "${COMPANION_ROOT}/data/digests", "artifact_max_age_hours": 30}}
       ]
     },
     {
@@ -42,7 +42,7 @@
       "checks": [
         {"id": "review", "required": true,
          "health": {"label": "daily-hotspots drift/yield (weekly)", "max_age_hours": 200,
-                    "artifact": "${COMPANION_ROOT}/data/archive/roster-review.md", "artifact_max_age_hours": 820}}
+                    "artifact": "${COMPANION_ROOT}/data/roster/review.md", "artifact_max_age_hours": 820}}
       ]
     },
     {
@@ -53,7 +53,7 @@
       "trigger": {"type": "monthly", "at": "11:00", "days": [1]},
       "argv": [
         "%LOCALAPPDATA%\\Programs\\credvault\\credvault-cli.exe",
-        "exec", "--map", "${COMPANION_ROOT}/automation/vault.map.json", "--",
+        "exec", "--map", "${COMPANION_ROOT}/config/task-secrets.json", "--",
         "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
         "-ExecutionPolicy", "Bypass", "-NoProfile",
         "-File", "${SKILL_ROOT}/skills/daily-hotspots/scripts/identity-sweep-wrapper.ps1",
@@ -86,7 +86,7 @@
       "checks": [
         {"id": "scan", "required": false,
          "health": {"label": "daily-hotspots completeness scan (daily 09:11)", "max_age_hours": 30,
-                    "artifact": "${COMPANION_ROOT}/data/archive/completeness.json", "artifact_max_age_hours": 30}}
+                    "artifact": "${COMPANION_ROOT}/data/completeness.json", "artifact_max_age_hours": 30}}
       ]
     }
   ]

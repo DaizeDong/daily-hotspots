@@ -76,7 +76,7 @@ function Save-PrivateRunEvidence {
       # Preserve the replay core first. Only a completed durable claim permits
       # compaction; failed or uncertain runs retain their recovery workspace.
       if ($script:runDir -and (Test-Path -LiteralPath $script:runDir)) {
-        $prOut = & $script:py (Join-Path $PSScriptRoot "runstore.py") "promote" $script:runId "--src" $script:runDir "--archive-dir" $script:archiveDir 2>&1
+        $prOut = & $script:py (Join-Path $PSScriptRoot "runstore.py") "promote" $script:runId "--src" $script:runDir "--companion" $ConfigDir 2>&1
         $prRc = $LASTEXITCODE
         Write-Log "promote: rc=$prRc $($prOut -join ' ')"
         if ($prRc -eq 4) {
@@ -87,7 +87,7 @@ function Save-PrivateRunEvidence {
           Write-Loud "promote: failed rc=$prRc; today's replay input is NOT in the archive"
         }
         if ($RunExitCode -eq 0 -and $prRc -eq 0) {
-          $compactOut = & $script:py (Join-Path $PSScriptRoot "runstore.py") "compact" $script:runId "--src" $script:runDir "--archive-dir" $script:archiveDir 2>&1
+          $compactOut = & $script:py (Join-Path $PSScriptRoot "runstore.py") "compact" $script:runId "--src" $script:runDir "--companion" $ConfigDir 2>&1
           $compactRc = $LASTEXITCODE
           Write-Log "compact: rc=$compactRc $($compactOut -join ' ')"
           if ($compactRc -ne 0) {
@@ -101,9 +101,10 @@ function Save-PrivateRunEvidence {
       }
 
       Write-Log "archive: git=$gitExe repo=$ConfigDir"
-      $publicationPaths = @($script:archivePathspec)
-      $rosterPath = Join-Path $script:publicationTarget.repository_root $script:publicationTarget.roster_pathspec
-      if (Test-Path -LiteralPath $rosterPath -PathType Leaf) { $publicationPaths += $script:publicationTarget.roster_pathspec }
+      # Every top-level data node the skill writes (layout.json), present ones only: git add fails
+      # on a pathspec that matches nothing.
+      $publicationPaths = @($script:publicationTarget.data_pathspecs | Where-Object {
+        Test-Path -LiteralPath (Join-Path $script:publicationTarget.repository_root $_) })
       Push-Location -LiteralPath $script:publicationTarget.repository_root
       try {
         $addRc = Invoke-Child -Exe $gitExe -Arguments (@("add", "--") + $publicationPaths) -Label "git add"
@@ -171,23 +172,28 @@ function Save-PrivateRunEvidence {
   return $rc
 }
 
+function Resolve-StorePath {
+  # A companion path by its layout.json address (store.py), or a throw; never a guessed location.
+  param([string]$Python, [string[]]$Arguments, [switch]$Directory)
+  $output = @(& $Python -B (Join-Path $PSScriptRoot "store.py") @Arguments 2>&1)
+  $result = $LASTEXITCODE
+  if ($result -ne 0 -or $output.Count -ne 1) {
+    throw "companion path could not be resolved ($($Arguments -join ' '), rc=$result): $($output -join ' ')"
+  }
+  $path = $output[0].ToString().Trim()
+  if (-not [IO.Path]::IsPathRooted($path)) { throw "companion path resolver returned a relative path" }
+  return $path
+}
+
 function Resolve-RunWorkspace {
-  param([string]$Python, [string]$RunStore, [string]$RunId, [switch]$ArchiveOnly, [string]$RelativeTo)
-  [string[]]$arguments = if ($ArchiveOnly) { @("archive") } else { @("dir", $RunId) }
-  if ($RelativeTo) { $arguments += @("--relative-to", $RelativeTo) }
-  $output = @(& $Python -B $RunStore @arguments 2>&1)
+  param([string]$Python, [string]$RunStore, [string]$RunId)
+  $output = @(& $Python -B $RunStore "dir" $RunId 2>&1)
   $result = $LASTEXITCODE
   if ($result -ne 0 -or $output.Count -ne 1) {
     throw "PRIVATE run workspace could not be resolved (rc=$result): $($output -join ' ')"
   }
   $path = $output[0].ToString().Trim()
-  if ($RelativeTo) {
-    if (-not $path -or [IO.Path]::IsPathRooted($path) -or $path -eq '.' -or $path.Split('/') -contains '..') {
-      throw "PRIVATE archive resolver did not return a contained relative pathspec"
-    }
-    return $path
-  }
-  if (-not [IO.Path]::IsPathRooted($path) -or (-not $ArchiveOnly -and -not (Test-Path -LiteralPath $path -PathType Container))) {
+  if (-not [IO.Path]::IsPathRooted($path) -or -not (Test-Path -LiteralPath $path -PathType Container)) {
     throw "PRIVATE storage resolver did not return a usable absolute directory"
   }
   return $path
@@ -205,17 +211,18 @@ function Get-PipelineState {
     A completed empty day also has a digest. Missing digest with pulls means collection
     began without a completed output; missing both means no observed collection.
   #>
-  param([string]$Dir, [string]$ArchiveDir)
+  param([string]$Dir)
   if (-not $Dir) { return 'unknown' }
-  $arch = if ($ArchiveDir) { $ArchiveDir } else { Join-Path $Dir 'archive' }
-  if (-not (Test-Path -LiteralPath $arch)) { return 'unknown' }
 
   $dates = @(@((Get-Date -Format 'yyyy-MM-dd'),
                ([DateTime]::UtcNow.ToString('yyyy-MM-dd'))) | Select-Object -Unique)
 
-  # STRONG signal: the artifact itself, archive/digests/<yyyy>/<date>.md.
+  # STRONG signal: the artifact itself, the digests node for the date.
   foreach ($d in $dates) {
-    $p = Join-Path (Join-Path (Join-Path $arch 'digests') $d.Substring(0, 4)) ($d + '.md')
+    $p = $null
+    try {
+      $p = Resolve-StorePath -Python $script:py -Arguments @("path", "digests", "year=$($d.Substring(0, 4))", "date=$d", "--companion", $Dir)
+    } catch { return 'unknown' }
     if (Test-Path -LiteralPath $p) {
       $len = -1
       try { $len = (Get-Item -LiteralPath $p).Length } catch {
@@ -231,7 +238,9 @@ function Get-PipelineState {
   # WEAK second signal: the pulls-log denominator, one line per pulled source stamped
   # `run_id = daily-<date>` on EVERY run including one that archives nothing. It separates "began
   # and died" from "never began"; it cannot separate either from "finished".
-  $files = @(Get-ChildItem -LiteralPath $arch -Filter 'pulls-*.jsonl' -File -ErrorAction SilentlyContinue)
+  $pullsDir = $null
+  try { $pullsDir = Resolve-StorePath -Python $script:py -Arguments @("dir", "pulls", "--companion", $Dir) } catch { return 'unknown' }
+  $files = @(Get-ChildItem -LiteralPath $pullsDir -Filter '*.jsonl' -File -ErrorAction SilentlyContinue)
   if ($files.Count -eq 0) { return 'unknown' }
   foreach ($f in $files) {
     $txt = $null
@@ -402,20 +411,23 @@ try {
   # Interpreter or storage path-check failures remain console-only and abort this run.
   $stamp = Get-Date -Format "yyyy-MM-dd"
   if ($ConfigDir) { $env:DAILY_HOTSPOTS_CONFIG = $ConfigDir }
-  $log = Initialize-WrapperLog -LogDir $LogDir -Name "run-$stamp.log" -Python $Python
+  $log = Initialize-WrapperLog -LogDir $LogDir -Name "run-$stamp.log" -Python $Python -RunId "daily-$stamp"
   Write-Log "daily-hotspots run start"
 
   $script:py = Resolve-Python $Python
   Write-Log "python: $script:py"
 
   # ---- the in-flight marker: the only thing a SCHEDULER-TERMINATED run leaves behind ------------
-  # Placed next to the log, in whatever directory Initialize-WrapperLog actually settled on, so it
-  # lands somewhere provably writable by this account rather than somewhere assumed to be.
-  # Checked BEFORE it is rewritten: a marker that is still here belongs to a run that never reached
+  # The machine-local `inflight` node (layout.json): it must survive into the NEXT day's run, so it
+  # cannot live in a per-run folder. Checked BEFORE it is rewritten: a marker that is still here belongs to a run that never reached
   # any exit path, and reporting that is the entire point of the mechanism.
   $script:inflight = $null
   $script:inflightOwned = $false
-  if ($log) { $script:inflight = Join-Path (Split-Path -Parent $log) "inflight-daily-hotspots.json" }
+  if ($log) {
+    $script:inflight = Resolve-StorePath -Python $script:py -Arguments @("path", "inflight")
+    $inflightDir = Split-Path -Parent $script:inflight
+    if (-not (Test-Path -LiteralPath $inflightDir)) { New-Item -ItemType Directory -Force -Path $inflightDir | Out-Null }
+  }
   if ($script:inflight -and (Test-Path -LiteralPath $script:inflight)) {
     $prevMark = "(marker unreadable)"
     try { $prevMark = [System.IO.File]::ReadAllText($script:inflight) } catch { }
@@ -443,14 +455,14 @@ try {
   # a 45 day span and 14 days nobody had ever named.
   if ($CompletenessOnly) {
     if ($ConfigDir) { $env:DAILY_HOTSPOTS_CONFIG = $ConfigDir }
-    $completenessArchive = Resolve-RunWorkspace -Python $script:py -RunStore (Join-Path $PSScriptRoot "runstore.py") -ArchiveOnly
     $scanner = Join-Path $PSScriptRoot "completeness.py"
     if (-not (Test-Path -LiteralPath $scanner)) {
       Notify-Abort "completeness.py not found next to the wrapper at '$scanner'"
       throw "completeness.py missing at '$scanner'"
     }
-    $scanArgs = @($scanner, "--archive-dir", $completenessArchive)
-    $report = Join-Path $completenessArchive "completeness.json"
+    $scanArgs = @($scanner)
+    if ($ConfigDir) { $scanArgs += @("--companion", $ConfigDir) }
+    $report = Resolve-StorePath -Python $script:py -Arguments @("path", "completeness")
     if ($report) { $scanArgs += @("--report", $report) }
     $crc = Invoke-Child -Exe $script:py -Arguments $scanArgs -Label "completeness"
     if ($null -eq $crc) {
@@ -511,10 +523,9 @@ try {
   $script:runId = "daily-$stamp"
   $script:runDir = ""
   $env:DAILY_HOTSPOTS_RUN_DIR = ""
-  $script:archiveDir = Resolve-RunWorkspace -Python $script:py -RunStore (Join-Path $PSScriptRoot "runstore.py") -ArchiveOnly
   if (-not $ConfigDir) { throw "PRIVATE companion ConfigDir is required for versioned run history" }
   $script:publicationTarget = Resolve-PublicationTarget -Python $script:py -ConfigDir $ConfigDir
-  $script:archivePathspec = Resolve-RunWorkspace -Python $script:py -RunStore (Join-Path $PSScriptRoot "runstore.py") -ArchiveOnly -RelativeTo $script:publicationTarget.repository_root
+  if (@($script:publicationTarget.data_pathspecs).Count -eq 0) { throw "the companion layout names no data to publish" }
   $script:runDir = Resolve-RunWorkspace -Python $script:py -RunStore (Join-Path $PSScriptRoot "runstore.py") -RunId $script:runId
   $env:DAILY_HOTSPOTS_RUN_DIR = $script:runDir
   Write-Log "run workspace: $script:runDir (verified PRIVATE; compact only after finalization and replay preservation)"
@@ -718,7 +729,7 @@ sys.exit(0 if r else 1)
   # that used to live here did not say it either: it asked the pulls-log, which run.py --sources
   # writes and returns from before process() is ever entered. Ask the ARTIFACT, and keep the
   # pulls-log as the weaker second signal so the two failure shapes stay apart.
-  $pipelineState = Get-PipelineState -Dir $ConfigDir -ArchiveDir $script:archiveDir
+  $pipelineState = Get-PipelineState -Dir $ConfigDir
   if ($rc -eq 0) {
     # Checked FIRST, and it outranks the artifact probe: DigestClobberError means today's digest on
     # disk was written by an EARLIER run, so the existence check below would happily call it healthy.
@@ -730,7 +741,7 @@ sys.exit(0 if r else 1)
       Write-Log "verify: today's digest artifact is present and non-empty; process() finished"
     } elseif ('collected-no-digest' -eq $pipelineState) {
       Write-Loud "VERIFY FAILED: today's pulls-log lines are present but NO digest was written, so collection began and process() never finished. Look at the time limit and at process(), not at the transport."
-      Notify-Abort "collection ran but produced NO digest for today (pulls-log lines present, data/archive/digests/<yyyy>/<date>.md missing; see $log)"
+      Notify-Abort "collection ran but produced NO digest for today (pulls-log lines present, the digests node has no entry for today; see $log)"
       $rc = $script:RC_COLLECTED_NO_DIGEST
     } elseif ('never-collected' -eq $pipelineState) {
       Write-Loud "VERIFY FAILED: the transport reported success and the pipeline left NO trace at all: no digest for today and no pulls-log line either. Nothing was collected and there is nothing to archive. Look at the transport."
@@ -752,7 +763,7 @@ catch {
   # Scheduler's minimal PATH) also happened to be the one whose reason was never written down.
   Write-Loud "FATAL: $($_.Exception.Message)"
   Notify-Abort $_.Exception.Message
-  if ($script:publicationTarget -and $script:archivePathspec) {
+  if ($script:publicationTarget) {
     $rc = Save-PrivateRunEvidence -RunExitCode 1
   }
   throw

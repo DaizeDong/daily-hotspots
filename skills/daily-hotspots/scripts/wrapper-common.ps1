@@ -143,11 +143,12 @@ function Invoke-PrivateStorage {
 function Initialize-WrapperLog {
   # Check the selected companion path before creating the log or retaining child output.
   # A failed check is console-only and aborts; no home or temporary fallback is permitted.
-  param([string]$LogDir, [string]$Name, [string]$Python = "")
+  param([string]$LogDir, [string]$Name, [string]$Python = "", [string]$RunId = "")
   $script:log = $null
   $py = Resolve-Python $Python
   $arguments = @("log-path", "--name", $Name)
   if ($LogDir) { $arguments += @("--log-dir", $LogDir) }
+  elseif ($RunId) { $arguments += @("--run-id", $RunId) }
   $path = Invoke-PrivateStorage -Python $py -Arguments $arguments
   if (-not [IO.Path]::IsPathRooted($path)) { throw "PRIVATE log resolver returned a relative path" }
   $directory = Split-Path -Parent $path

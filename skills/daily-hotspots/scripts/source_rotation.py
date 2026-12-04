@@ -57,19 +57,16 @@ def atomic_bytes(path, data):
 
 
 @contextmanager
-def collection_lock(archive, roster_path=None, dry_run=False):
+def collection_lock(companion=None, dry_run=False):
     """Serialize the receipt ledger and cursor; a stale lock requires inspection."""
     if dry_run:
         yield
         return
-    paths = [Path(archive)/'.sources.lock']
-    if roster_path is not None:
-        path = Path(roster_path)
-        paths.append(path.with_name(path.name+'.rotation.lock'))
+    import store
+    paths = [store.path('sources-lock', companion), store.path('roster-lock', companion)]
     acquired = []
     try:
-        for path in sorted(set(paths)):
-            path = prove(path)
+        for path in paths:
             path.parent.mkdir(parents=True, exist_ok=True)
             stream = path.open('x', encoding='utf-8')
             acquired.append(path)
@@ -93,17 +90,25 @@ def position(roster):
             'cursor': rt.rotation_cursor(roster)}
 
 
-def prepare(roster, cfg, run_id, archive, roster_path, dry_run=False):
+def roster_ref(roster_path):
+    """How a plan names its roster: the roster-state address, or an explicit file's absolute path."""
+    if not roster_path:
+        return None
+    return 'roster-state' if rt.is_state_file(roster_path) else str(Path(roster_path).resolve())
+
+
+def prepare(roster, cfg, run_id, companion, roster_path, dry_run=False):
     """Persist the original plan before any receipt, so retries cannot select a later batch."""
     if not isinstance(run_id, str) or not run_id.strip():
         raise ValueError('source run_id must be nonempty text')
-    path = (Path(archive)/'source-rotation'/(hashlib.sha256(run_id.encode()).hexdigest()+'.json')
-            if archive is not None else None)
+    import store
+    root = store.root(companion)
+    path = store.path('run-sources', root, run=store.run_key(run_id)) if root is not None else None
     if path is not None and path.exists():
         record = json.loads(path.read_text(encoding='utf-8'))
         if (not isinstance(record, dict) or type(record.get('schema_version')) is not int
                 or record.get('schema_version') != 1
-                or record.get('run_id') != run_id or record.get('roster_path') != str(Path(roster_path).resolve())
+                or record.get('run_id') != run_id or record.get('roster_path') != roster_ref(roster_path)
                 or record.get('plan_sha256') != digest(record.get('plan'))
                 or record.get('snapshot_sha256') != digest({key:record.get(key) for key in ('roster','position','plan')})
                 or not isinstance(record.get('roster'), dict)
@@ -121,7 +126,7 @@ def prepare(roster, cfg, run_id, archive, roster_path, dry_run=False):
         raise ValueError('invalid roster: '+'; '.join(errors))
     plan = rt.plan_pulls_report(roster, cfg)['plan']
     frozen_roster = {key:value for key,value in roster.items() if key != 'rotation_runs'}
-    record = dict(schema_version=1, run_id=run_id, roster_path=str(Path(roster_path).resolve()) if roster_path else None,
+    record = dict(schema_version=1, run_id=run_id, roster_path=roster_ref(roster_path),
                   roster=frozen_roster, position=position(roster), plan=plan, plan_sha256=digest(plan))
     record['snapshot_sha256'] = digest({key:record[key] for key in ('roster','position','plan')})
     if plan and not dry_run:

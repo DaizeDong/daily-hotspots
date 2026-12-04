@@ -1,0 +1,193 @@
+{
+  "layout_version": 2,
+  "skill": "daily-hotspots",
+  "companion": {
+    "config": {
+      "nodes": {
+        "watchlist": {
+          "path": "watchlist.json",
+          "format": "json",
+          "description": "Tracks, thresholds, lanes, delegation and delivery choices; overrides of the schema defaults only."
+        },
+        "roster": {
+          "path": "roster.json",
+          "format": "json",
+          "description": "Curated X accounts the roster loop reads; enabled is the owner's intent."
+        },
+        "task-secrets": {
+          "path": "task-secrets.json",
+          "format": "json",
+          "description": "Which credential-store entries the monthly sweep's launcher injects as environment variables; entry names only, never values."
+        }
+      }
+    },
+    "secrets": {
+      "nodes": {
+        "pseudonym-salt": {
+          "path": "pseudonym-salt",
+          "format": "text",
+          "writer": "owner",
+          "track": "versioned",
+          "recovery": "never-regenerate",
+          "description": "HMAC salt behind author pseudonyms; a new value breaks pseudonym continuity, so it is never regenerated."
+        }
+      }
+    },
+    "data": {
+      "nodes": {
+        "opportunities": {
+          "path": "opportunities.jsonl",
+          "format": "jsonl",
+          "protect": true,
+          "description": "Every accepted card with its scores, evidence and delivery status; append-only, the canonical record."
+        },
+        "dedup-state": {
+          "path": "dedup-state.json",
+          "format": "json",
+          "description": "Cross-day fingerprint state: first and last seen, push count and cluster per canonical key; replaced atomically."
+        },
+        "digests": {
+          "path": "digests",
+          "entry": "{year}/{date}.md",
+          "params": {"year": "\\d{4}", "date": "\\d{4}-\\d{2}-\\d{2}"},
+          "format": "md",
+          "description": "The full daily headline digest, one per day, that the delivered message links to."
+        },
+        "completeness": {
+          "path": "completeness.json",
+          "format": "json",
+          "rebuild": "python skills/daily-hotspots/scripts/completeness.py --report <path>",
+          "description": "Latest scan of the digests for missing days."
+        },
+        "sources": {
+          "path": "sources",
+          "description": "What collection pulled, month by month.",
+          "nodes": {
+            "pulls": {
+              "path": "pulls",
+              "entry": "{month}.jsonl",
+              "params": {"month": "\\d{4}-\\d{2}"},
+              "format": "jsonl",
+              "protect": true,
+              "description": "One line per successful pull of a roster account or community source: the yield denominator the weekly pass replays."
+            },
+            "observations": {
+              "path": "observations",
+              "entry": "{month}.jsonl",
+              "params": {"month": "\\d{4}-\\d{2}"},
+              "format": "jsonl",
+              "protect": true,
+              "description": "Everything one run collected, keyed by run, so the scoring leg can report what was dropped."
+            },
+            "pull-errors": {
+              "path": "errors",
+              "entry": "{month}.jsonl",
+              "params": {"month": "\\d{4}-\\d{2}"},
+              "format": "jsonl",
+              "description": "Failed pulls, kept apart from the denominator so an unreachable source is never read as an empty one."
+            }
+          }
+        },
+        "roster-upkeep": {
+          "path": "roster",
+          "description": "Runtime state and reviews that keep the roster honest.",
+          "nodes": {
+            "roster-state": {
+              "path": "state.json",
+              "format": "json",
+              "description": "Rotation cursor, committed rotation receipts and the yield pass's reversible suppressions."
+            },
+            "roster-review": {
+              "path": "review.md",
+              "format": "md",
+              "description": "Weekly yield review: pruned accounts and proposed additions waiting for the owner."
+            },
+            "identity-sweeps": {
+              "path": "identity",
+              "entry": "{month}.json",
+              "params": {"month": "\\d{4}-\\d{2}"},
+              "format": "json",
+              "description": "Monthly sweep of every roster account for renames and dead accounts; report only."
+            }
+          }
+        },
+        "runs": {
+          "path": "runs",
+          "each": "{run}",
+          "params": {"run": "[a-z0-9][a-z0-9-]*"},
+          "protect": true,
+          "description": "One folder per daily run, named by the run id without its daily- prefix: what it planned, claimed, produced and logged.",
+          "nodes": {
+            "run-sources": {
+              "path": "sources.json",
+              "format": "json",
+              "description": "The frozen source batch and roster position, written before any pull so a retry selects the same batch."
+            },
+            "run-handoff": {
+              "path": "handoff.json",
+              "format": "json",
+              "description": "Handoff claim: the candidate hash and state reserved before the deterministic tail ran."
+            },
+            "run-delivery": {
+              "path": "delivery.json",
+              "format": "json",
+              "description": "Delivery claim reserved before sending; a completed or uncertain claim forbids another send."
+            },
+            "run-candidates": {
+              "path": "candidates.json",
+              "format": "json",
+              "description": "The exact candidate input, kept for replay."
+            },
+            "run-result": {
+              "path": "result.json",
+              "format": "json",
+              "description": "The run's compact result."
+            },
+            "run-log": {
+              "path": "log.txt",
+              "format": "text",
+              "description": "The wrapper's diagnostics for this run."
+            },
+            "run-workspace": {
+              "path": "workspace",
+              "type": "tree",
+              "description": "Raw responses, helper scripts and receipts while the run works; removed by compaction once its replay files and claim are kept, retained as evidence otherwise."
+            }
+          }
+        },
+        "legacy": {
+          "path": "legacy",
+          "type": "tree",
+          "writer": "importer",
+          "protect": true,
+          "description": "Records imported from layouts before the companion existed; read only for recovery, never written."
+        }
+      }
+    },
+    "optional": ["automation", "notes"]
+  },
+  "local": {
+    "nodes": {
+      "sources-lock": {
+        "path": "sources.lock",
+        "format": "text",
+        "description": "Held while a source transaction writes receipts; a stale one needs inspection before the next collection."
+      },
+      "roster-lock": {
+        "path": "roster.lock",
+        "format": "text",
+        "description": "Held while the rotation cursor moves."
+      },
+      "inflight": {
+        "path": "inflight.json",
+        "format": "json",
+        "description": "Marker of the daily run in progress, so the next start can report one that never finished."
+      },
+      "task-logs": {
+        "path": "logs",
+        "type": "tree",
+        "description": "Diagnostics of the weekly yield pass and the monthly identity sweep."
+      }
+    }
+  }
+}

@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
 """Append-only opportunity archive (mechanical 宁缺毋滥).
 
-Writes to the PRIVATE companion config repo's archive/, resolved by the one shared resolver
-(``fleet_guards.runtime``) or by an explicit --archive-dir. There is no default and no fallback: an
-uninitialized install raises ArchiveDirNotInitialized rather than inventing a home for the ledger.
-What lands there:
-  * opportunities.jsonl, canonical append-only store (git history = backup)
-  * dedup-state.json, fingerprint -> {first_seen,last_seen,push_count,cluster_id}
-  * digests/YYYY/YYYY-MM-DD.md is written by digest.py, not here.
+Writes the PRIVATE companion's `opportunities` and `dedup-state` nodes (layout.json, resolved by
+store.py through fleet_guards.runtime, or an explicit --companion). There is no default and no
+fallback: an uninitialized install raises ArchiveDirNotInitialized rather than inventing a home.
+  * opportunities: the canonical append-only store (git history = backup)
+  * dedup-state: fingerprint -> {first_seen,last_seen,push_count,cluster_id}
+  * digests are written by digest.py, not here.
 
 archive_card() re-asserts the quality gate (distinct ORIGIN >= 2 AND score >= min_score_to_archive)
 before any write, a low-quality card is mechanically refused, returning ("refused", reason). This
@@ -25,63 +24,7 @@ from lib import iso, load_config, now_utc, opportunity_id
 SKILL = "daily-hotspots"
 
 
-class ArchiveDirNotInitialized(RuntimeError):
-    """No private companion config resolved, so there is nowhere legitimate to write.
-
-    This is a HARD FAILURE on the write path, on purpose. The predecessor returned
-    ``Path.home() / ".daily-hotspots-config" / "archive"`` and ``archive_card`` then called
-    ``mkdir(parents=True)`` on it, so an uninitialized machine did not fail: it CONJURED a
-    companion config out of thin air and started an opportunity ledger inside it. Two things were
-    wrong with that. The ledger was real run output filed at a scattered $HOME path with no
-    remote, no history and no backup, which is the one place the data boundary says it must never
-    live; and "uninitialized" and "initialized at the default path" became the same observable
-    state, so nobody could tell a working install from a silent one. A writer with nowhere to
-    write has exactly two options and only one of them is honest.
-    """
-
-
-def find_archive_dir(explicit: str | None = None) -> Path | None:
-    """Resolve the archive dir, or return None when the tool is UNINITIALIZED. Creates nothing.
-
-    The READER seam. A reader may legitimately degrade (no companion config yet means no history
-    yet, and reporting an empty history is a correct answer); a writer may not, so writers call
-    ``resolve_archive_dir`` and take the exception.
-    """
-    from config_paths import resolver
-    dd = resolver()
-    if explicit:
-        p = Path(explicit).expanduser()
-        # An explicit --archive-dir used to bypass every boundary check by construction. It does
-        # not any more: the same refusal that covers the resolved path covers the passed one.
-        dd.assert_outside_own_repo(p, SKILL)
-        return p
-    from config_paths import data_directory
-    base = data_directory()
-    if base is None:
-        return None
-    return Path(base) / "archive"
-
-
-def resolve_archive_dir(explicit: str | None = None) -> Path:
-    """The WRITE seam: the archive dir, or a hard failure that says how to initialize.
-
-    Raises ArchiveDirNotInitialized (no companion config) or DataDirInsideOwnRepo (the
-    destination is inside this public repo). Neither is recoverable by guessing a path.
-    """
-    p = find_archive_dir(explicit)
-    if p is None:
-        raise ArchiveDirNotInitialized(
-            "daily-hotspots has no private companion config, so it has nowhere to put an\n"
-            "opportunity ledger. This is the correct state for a freshly cloned public skill:\n"
-            "it ships as an uninitialized tool. Initialize it, do not let it invent a home:\n"
-            "    create an empty private repository, clone it, then run\n"
-            "    python skills/daily-hotspots/scripts/config_cli.py init --config-dir <clone>\n"
-            "    and set DAILY_HOTSPOTS_CONFIG to that clone\n"
-            "    or pass --archive-dir explicitly for a one-off run\n"
-            "Real-run output NEVER goes back into the tool repo, and it does not get filed at a\n"
-            "scattered $HOME path either: the private companion repo is where it belongs, with a\n"
-            "remote, a history and a backup.")
-    return p
+from store import ArchiveDirNotInitialized  # noqa: F401  (re-exported for callers)
 
 
 ARCHIVE_SCHEMA_VERSION = 2
@@ -131,7 +74,7 @@ def _jsonl_record(card: dict) -> dict:
     }
 
 
-def archive_card(card: dict, archive_dir: str | None = None,
+def archive_card(card: dict, companion: str | None = None,
                  cfg: dict | None = None, dry_run: bool = False) -> tuple[str, str]:
     cfg = cfg or load_config()
     sc = cfg["scoring"]
@@ -150,15 +93,15 @@ def archive_card(card: dict, archive_dir: str | None = None,
     if dry_run:
         return ("would-archive", card.get("opportunity_id") or opportunity_id(card.get("canonical_key", "")))
 
-    base = resolve_archive_dir(archive_dir)
+    import store
     from private_storage import authorize_write as prove
-    prove(base / 'opportunities.jsonl')
-    prove(base / 'dedup-state.json')
+    ledger_path = prove(store.path('opportunities', companion))
+    state_path = prove(store.path('dedup-state', companion))
+    base = state_path.parent
     base.mkdir(parents=True, exist_ok=True)
     rec = _jsonl_record(card)
 
     # Read and validate all existing state before appending anything to the ledger.
-    state_path = base / 'dedup-state.json'
     state = json.loads(state_path.read_text(encoding='utf-8')) if state_path.exists() else {}
     if not isinstance(state, dict) or any(not isinstance(entry, dict) for entry in state.values()):
         raise ValueError('dedup state must map keys to records')
@@ -180,7 +123,7 @@ def archive_card(card: dict, archive_dir: str | None = None,
         f.flush()
         os.fsync(f.fileno())
     # Any append or replace failure propagates, retaining the prior state and prepared file.
-    with prove(base / 'opportunities.jsonl').open('a', encoding='utf-8', newline='\n') as f:
+    with prove(ledger_path).open('a', encoding='utf-8', newline='\n') as f:
         f.write(json.dumps(rec, ensure_ascii=False, allow_nan=False) + '\n')
         f.flush()
         os.fsync(f.fileno())

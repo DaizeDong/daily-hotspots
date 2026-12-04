@@ -2,7 +2,7 @@
 """Daily digest builder + idempotent registration.
 
 Aggregates the day's archivable cards into ONE human-readable markdown (the same artifact is both
-delivered to Discord and committed to archive/digests/YYYY/YYYY-MM-DD.md), with a coverage header
+delivered to Discord and committed to the digests node, data/digests/YYYY/YYYY-MM-DD.md), with a coverage header
 line up top so "comprehensive" is verifiable, not asserted. On an empty day it writes an honest
 "今日无合格机会" digest, never filler.
 
@@ -22,7 +22,6 @@ from datetime import timedelta
 
 from lib import (age_hours, freshness, iso, load_config, now_utc, parse_ts, safe_url,
                  strip_invisible)
-from archive import resolve_archive_dir
 
 # Bound the overslept-machine backfill so a months-asleep laptop never floods the channel with
 # hundreds of digests; we emit at-least-once for the most RECENT N missed days (today always
@@ -1280,7 +1279,7 @@ def digest_is_empty_day(markdown: str) -> bool:
     return EMPTY_DAY_MARK in (markdown or "")
 
 
-def write_digest_file(markdown: str, archive_dir: str | None = None,
+def write_digest_file(markdown: str, companion: str | None = None,
                       date: str | None = None) -> Path:
     """Write the day's digest ATOMICALLY, refusing a same-day-rerun clobber. WRITER: hard-fails.
 
@@ -1297,10 +1296,9 @@ def write_digest_file(markdown: str, archive_dir: str | None = None,
     write that did not happen must not look like a write that did.
     """
     date = date or now_utc().date().isoformat()
-    year = date[:4]
-    base = resolve_archive_dir(archive_dir) / "digests" / year
+    import store
     from private_storage import authorize_write as prove
-    path = prove(base / f"{date}.md")
+    path = prove(store.path("digests", companion, year=date[:4], date=date))
     base = path.parent
     base.mkdir(parents=True, exist_ok=True)
 

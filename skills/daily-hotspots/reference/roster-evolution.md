@@ -3,7 +3,7 @@
 The weekly `scripts/yield.py` pass evaluates the curated X roster and community sources against
 the private archive and pull history. Thresholds are configurable; the decision rules and
 validation requirements remain fixed. Automatic pruning is a reversible suppression recorded in the companion's
-`data/roster-state.json`; the owner's `config/roster.json` is never written.
+`data/roster/state.json`; the owner's `config/roster.json` is never written.
 Additions and collection-filter changes require review.
 
 ## Truth source: replay the archive, add no new state (Approach A)
@@ -13,8 +13,8 @@ accumulates:
 
 | Role | File | What it is |
 |---|---|---|
-| **NUMERATOR** | `data/archive/opportunities.jsonl` | Archived opportunity cards. Each `evidence` item carries an optional `origin_handle` (X account) or `origin_source` (community). A card that reached the archive counts once per distinct origin tagged on its evidence. |
-| **DENOMINATOR** | `data/archive/pulls-YYYY-MM.jsonl` | One line per `(run, handle/source)` pulled, written daily by `run.py --sources`. Each line also carries `kept`, how many pulled items cleared the freshness, faves and topic_filter gate. |
+| **NUMERATOR** | `data/opportunities.jsonl` | Archived opportunity cards. Each `evidence` item carries an optional `origin_handle` (X account) or `origin_source` (community). A card that reached the archive counts once per distinct origin tagged on its evidence. |
+| **DENOMINATOR** | `data/sources/pulls/YYYY-MM.jsonl` | One line per `(run, handle/source)` pulled, written daily by `run.py --sources`. Each line also carries `kept`, how many pulled items cleared the freshness, faves and topic_filter gate. |
 
 ```
 yield[X] = contributions[X] / pulls[X]      over a rolling window (default 30 days)
@@ -104,7 +104,7 @@ today. Only a handle pulled every week that kept nothing is genuine deadweight.
 
 `run_yield(apply=True)` flips the pruned handles to `enabled=false` in the working roster via
 `roster.set_enabled` (reversible), then the CLI persists with `save_roster`, which records each one
-under `suppressed` in `data/roster-state.json` with the reason and date. Propose-add and
+under `suppressed` in `data/roster/state.json` with the reason and date. Propose-add and
 suggest-filter are never applied by the engine. On cold start `prune == []`, so `apply=True` is a
 safe no-op. The CLI default is report-only: it prints the JSON report and writes nothing.
 
@@ -123,7 +123,7 @@ Every guardrail below is enforced in code, not just documented.
   measured from the earliest pulls-log entry, falling back to the earliest archived card.
 - **Prune is reversible.** A suppression, never a delete and never an edit of the owner's roster;
   the review queue surfaces pruned handles so a human can un-prune one the engine got wrong by
-  deleting its key under `suppressed` in `data/roster-state.json`.
+  deleting its key under `suppressed` in `data/roster/state.json`.
 - **Unknown is not zero.** A handle with no in-window pulls-log entry gets `yield=None`, never
   coerced to 0, and is excluded from prune and suggest-filter. The numerator gate above is the same
   rule applied one level up, to the file the numerator is read from.
@@ -160,10 +160,10 @@ the rotation offset, whether it wrapped, and every dropped handle by name.
 `rotation_offset`, `wrapped`, `dropped`). An uncapped roster plans byte-identically to before and
 logs nothing.
 
-`run.py --sources` saves the selected batch under the private archive's `source-rotation/`
-directory before writing pull receipts. The run ID binds this batch, so a replay uses the same
+`run.py --sources` saves the selected batch as the run's `run-sources` node
+(`data/runs/<date>/sources.json`) before writing pull receipts. The run ID binds this batch, so a replay uses the same
 handles even after a later run has moved the cursor. Once every selected handle has a successful
-receipt in `pulls-*.jsonl`, one atomic write of `data/roster-state.json` records both the new cursor and the consumed
+receipt in the `pulls` ledger, one atomic write of `data/roster/state.json` records both the new cursor and the consumed
 run ID. Empty successful responses count as observed; failed or absent responses do not.
 
 A partial batch leaves the cursor unchanged. Retry its run ID with the missing responses; existing
@@ -172,8 +172,9 @@ does not advance again. If another run or roster edit changed the position while
 pending, the old batch reports a conflict and requires a new run ID. New runs plan against the
 current roster, preserving additions, removals and annotations.
 
-The source transaction serializes the archive and roster. An interrupted process can leave
-`.sources.lock` or `data/roster-state.json.rotation.lock`; inspect the receipts and prior process before removing
+The source transaction serializes the ledgers and roster. An interrupted process can leave the
+machine-local `sources-lock` or `roster-lock` node (`sources.lock`, `roster.lock` under the local root
+that `config_cli.py where` prints); inspect the receipts and prior process before removing
 either. A failed write can leave a prepared batch or successful pull receipts, so an error does not
 mean that nothing was recorded. The retry reconstructs consumption from those durable receipts.
 `--dry-run` writes no plan, receipt, lock or cursor. These files require verified PRIVATE storage.
@@ -189,18 +190,18 @@ mean that nothing was recorded. The retry reconstructs consumption from those du
   replays it.
 - **Entry points:** `python scripts/run.py --yield` or standalone `python scripts/yield.py`. Both
   default to report-only; both accept `--apply` (disable pruned handles and save), `--write-review`
-  (write `data/archive/roster-review.md`), `--user-info <sweep.json>`, and `--archive-dir` / `--roster`
+  (write `data/roster/review.md`), `--user-info <sweep.json>`, and `--companion` / `--roster`
   overrides so tests and dry runs never touch the live companion implicitly. The scheduled
   `yield-wrapper.ps1` runs `run.py --yield --apply --write-review` (pure deterministic replay, no
   LLM) unless the task passes `-ReportOnly`; the shipped declaration passes it, so the weekly pass is
   report-only.
 
 Manual operator loop, if you prefer to review before applying: run report-only with
-`--write-review`, read `data/archive/roster-review.md`, sanity-check the proposed prunes and the
+`--write-review`, read `data/roster/review.md`, sanity-check the proposed prunes and the
 propose-add candidates against reality, re-run with `--apply`, then approve any propose-add or
 suggest-filter entries by hand.
 
-## The review queue (`data/archive/roster-review.md`)
+## The review queue (`data/roster/review.md`)
 
 `render_review_md` writes a deterministic, sorted queue. Front matter carries `roster_written`,
 `prune_proposed`, `prune_applied` and the numerator state, plus a loud "NOTHING WAS APPLIED this

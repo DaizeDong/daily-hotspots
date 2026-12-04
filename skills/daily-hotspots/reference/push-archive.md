@@ -41,7 +41,7 @@ line, and a fully quiet day says 今日无合格机会.
 
 **完整版 link.** A footer links the day's full digest on GitHub (`digest.digest_github_url` derives
 the blob URL from the archive repo's `origin` remote, read-only, no network). For that link to
-resolve, `wrapper.ps1` commits `data/archive/` and pushes the companion repo after each successful run.
+resolve, `wrapper.ps1` commits every data node the skill writes and pushes the companion repo after each run.
 
 ### One link chooser, so the three surfaces cannot disagree
 
@@ -110,19 +110,20 @@ has been removed; source content is public signal and is not redacted at ingest.
 ## Archive (private companion repo)
 
 `scripts/archive.py:archive_card` re-asserts the quality gate (distinct ORIGIN >=2 AND score >= the
-card's floor) and only then appends. Everything the skill writes into the companion repo's
-`data/archive/`, and who writes it:
+card's floor) and only then appends. Code reaches every file by its address in
+[layout.json](../../../layout.json) (through `scripts/store.py`); who writes each node:
 
-| path | writer | what it is |
+| address (path under `data/`) | writer | what it is |
 |---|---|---|
-| `opportunities.jsonl` | `archive.py` | append-only canonical card store; the yield NUMERATOR |
-| `dedup-state.json` | `archive.py` | fingerprint to `{first_seen,last_seen,push_count,cluster_id}` |
-| `digests/YYYY/YYYY-MM-DD.md` | `digest.py` | the full human digest; headlines link to this committed artifact |
-| `pulls-YYYY-MM.jsonl` | `run.py --sources` | one line per pulled handle or source; the yield DENOMINATOR |
-| `pull-errors-YYYY-MM.jsonl` | `run.py --sources` | failed pulls, deliberately a separate file so `load_pulls` cannot mistake them for denominator lines |
-| `collection-YYYY-MM.jsonl` | `run.py --sources` | what the collection layer reported, replayed by `build_coverage` |
-| `roster-review.md` | `yield.py` | the propose-add / un-prune review queue |
-| `identity-sweep-YYYY-MM.json` | `identity_sweep.py` | the monthly `get_user_info` sweep |
+| `opportunities` (`opportunities.jsonl`) | `archive.py` | append-only canonical card store; the yield NUMERATOR |
+| `dedup-state` (`dedup-state.json`) | `archive.py` | fingerprint to `{first_seen,last_seen,push_count,cluster_id}` |
+| `digests` (`digests/YYYY/YYYY-MM-DD.md`) | `digest.py` | the full human digest; headlines link to this committed artifact |
+| `pulls` (`sources/pulls/YYYY-MM.jsonl`) | `run.py --sources` | one line per pulled handle or source; the yield DENOMINATOR |
+| `pull-errors` (`sources/errors/YYYY-MM.jsonl`) | `run.py --sources` | failed pulls, deliberately a separate node so `load_pulls` cannot mistake them for denominator lines |
+| `observations` (`sources/observations/YYYY-MM.jsonl`) | `run.py --sources` | what the collection layer reported, replayed by `build_coverage` |
+| `roster-review` (`roster/review.md`) | `yield.py` | the propose-add / un-prune review queue |
+| `identity-sweeps` (`roster/identity/YYYY-MM.json`) | `identity_sweep.py` | the monthly `get_user_info` sweep |
+| `runs` (`runs/<date>/`) | `run.py`, `runstore.py`, the wrapper | one folder per run: source plan, handoff and delivery claims, replay files, log, workspace |
 
 The pulls-log is written by `run.py --sources`, not by `archive.py`. Skipping that call leaves the
 yield engine permanently inert.

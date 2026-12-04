@@ -1,6 +1,6 @@
 # Configuration
 
-Everything daily-hotspots reads from its private companion. The schema is [config.schema.json](config.schema.json); the blocks below are generated from it, the [storage contract](storage.contract.json) and the migrations, and the prose around them covers workflows. How runs write, recover and are compacted is in [DATA.md](DATA.md).
+Everything daily-hotspots reads from its private companion. The schema is [config.schema.json](config.schema.json); the blocks below are generated from it, the companion [layout](layout.json) and the migrations, and the prose around them covers workflows. How runs write, recover and are compacted is in [DATA.md](DATA.md).
 
 ## What the Companion Is
 
@@ -45,8 +45,8 @@ After installing a release whose schema version is higher than the companion's s
 - **Guardrails only tighten.** After loading, `lib._clamp_guardrails()` raises `min_independent_sources`, `min_score_to_archive` and `min_score_to_push` to their defaults when set lower, keeps every shipped `exclude` phrase, keeps the demand bar reachable, and holds the yield engine's prune rails; every clamp that bit is recorded in `scoring.guardrail_notes`, which is output, not input ([why](PHILOSOPHY.md#guardrails-only-tighten)).
 - **Tracks.** A supplied `tracks` list replaces the default list whole. Keep a keyword-less catch-all such as `unclassified` last, because the first track is the fallback for a candidate that matches nothing.
 - **Lanes.** A lane's key is the join key to its parser and health control. What each lane fetches is in [collect](skills/daily-hotspots/reference/collect.md); what each scoring knob does to a card is in [scoring](skills/daily-hotspots/reference/scoring.md); the `yield` block is in [roster evolution](skills/daily-hotspots/reference/roster-evolution.md); the dedup knobs are in [dedup evolution](skills/daily-hotspots/reference/dedup-evolution.md).
-- **Roster.** `config/roster.json` is owner intent: `enabled: false` turns an account off for good. The weekly yield engine never edits it; its reversible prunes live in `data/roster-state.json` under `suppressed`, and deleting a handle's key there un-prunes it.
-- **Secrets.** Delivery goes through the shared Agent Center relay, which owns its webhook, so the skill has no bot token. The identity sweep's twitterapi.io key is injected as env by its launcher (`automation/vault.map.json` holds the vault references only). MCP keys stay with the MCP client. `secrets/*` is ignored by default; `secrets/pseudonym_hmac_salt` may be tracked in the PRIVATE companion so pseudonyms stay stable across machines. Values are never printed.
+- **Roster.** `config/roster.json` is owner intent: `enabled: false` turns an account off for good. The weekly yield engine never edits it; its reversible prunes live in `data/roster/state.json` under `suppressed`, and deleting a handle's key there un-prunes it.
+- **Secrets.** Delivery goes through the shared Agent Center relay, which owns its webhook, so the skill has no bot token. The identity sweep's twitterapi.io key is injected as env by its launcher (`config/task-secrets.json` names the credential-store entries only). MCP keys stay with the MCP client. `secrets/pseudonym-salt` is versioned in the PRIVATE companion so pseudonyms stay stable across machines, and is never regenerated. Values are never printed.
 
 ## Fields
 
@@ -330,7 +330,7 @@ Resolved only inside a run, first present source first; never printed.
 
 | Secret | Sources in Order | Description |
 |---|---|---|
-| `pseudonym_salt` | `env:DAILY_HOTSPOTS_PSEUDONYM_SALT`, `artifact:secret-pseudonym-salt` | HMAC salt behind author pseudonyms; changing it breaks pseudonym continuity |
+| `pseudonym_salt` | `env:DAILY_HOTSPOTS_PSEUDONYM_SALT`, `node:pseudonym-salt` | HMAC salt behind author pseudonyms; changing it breaks pseudonym continuity |
 | `twitterapi_token` | `env:TWITTERAPI_IO_TOKEN` | twitterapi.io key of the monthly identity sweep, injected by its launcher |
 | `firecrawl_api_key` | `env:FIRECRAWL_API_KEY` | Firecrawl key the collector uses for the trustpilot lane |
 <!-- /generated:config-secrets -->
@@ -347,8 +347,7 @@ Resolved only inside a run, first present source first; never printed.
 | `SCHEDULE_RELAY_PY` | string | Path of the schedule-reminder relay script. |
 | `DAILY_HOTSPOTS_REMINDER_CMD` | string | Command of the schedule-reminder CLI used as the cross-day ledger. |
 | `SCHEDULE_DB_PATH` | string | schedule-reminder database the ledger reads. |
-| `DAILY_HOTSPOTS_RUN_ROOT` | string | Root of the temporary PRIVATE run workspaces. |
-| `DAILY_HOTSPOTS_RUN_DIR` | string | Set by the wrapper: this run's workspace. |
+| `DAILY_HOTSPOTS_RUN_DIR` | string | Set by the wrapper: this run's workspace (the run-workspace node). |
 | `DAILY_HOTSPOTS_HEALTH_REPORT` | string | Set by the wrapper: today's source-health report file. |
 | `DAILY_HOTSPOTS_PYTHON` | string | Interpreter the wrappers use when -Python is not passed. |
 | `DAILY_HOTSPOTS_RELAY` | string | Relay script the wrappers alert through. |
@@ -363,4 +362,5 @@ Resolved only inside a run, first present source first; never printed.
 
 <!-- generated:config-versions -->
 - Schema 1 (transform): Adopt config.schema.json: watchlist.json and the roster entries move to config/ as overrides of the schema defaults, the rotation cursor and receipts move to data/roster-state.json, the archive moves under data/, and registry.json is kept as data/legacy/registry.json.
+- Schema 2 (layout): Adopt layout.json: the companion follows one tree designed from the skill. Each daily run's source plan, handoff and delivery claims, replay files, log and workspace gather in data/runs/<date>/; monthly ledgers move under data/sources/ and data/roster/; the salt becomes secrets/pseudonym-salt and the task credential map config/task-secrets.json; historical imports join data/legacy/; owner notes move to notes/; locks, the in-flight marker and task logs become machine-local.
 <!-- /generated:config-versions -->

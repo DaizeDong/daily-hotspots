@@ -12,7 +12,7 @@ private archive.
 [![Claude Code: Skill](https://img.shields.io/badge/Claude%20Code-Skill-D97757)](https://docs.claude.com/en/docs/claude-code/skills)
 [![Version: v2.0.3](https://img.shields.io/badge/Version-v2.0.3-blue)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green)](LICENSE)
-[![Config Schema: v1](https://img.shields.io/badge/Config%20Schema-v1-informational)](CONFIG.md)
+[![Config Schema: v2](https://img.shields.io/badge/Config%20Schema-v2-informational)](CONFIG.md)
 [![Built with: skill-smith](https://img.shields.io/badge/Built%20with-skill--smith-blueviolet)](https://github.com/DaizeDong/skill-smith)
 <!-- /generated:badges -->
 
@@ -49,8 +49,8 @@ The skill also needs:
 - **A PRIVATE companion repository** for configuration and every run output; without it, writers
   fail. Create an empty private repository, clone it, and run
   `python skills/daily-hotspots/scripts/config_cli.py init --config-dir <clone>`. Every setting,
-  its default and the setup steps are in [CONFIG.md](CONFIG.md); the layout is
-  [storage.contract.json](storage.contract.json); writes and recovery are in [DATA.md](DATA.md).
+  its default and the setup steps are in [CONFIG.md](CONFIG.md); the companion's tree, one
+  described node per file, is [layout.json](layout.json); writes and recovery are in [DATA.md](DATA.md).
 - **Python packages**: `pip install -r requirements.txt` (jsonschema) and the runtime resolver,
   `pip install -e "$(git config --get fleet.guards)"`.
 - **Sibling skills**, installed from their own repositories and linked under your skills directory

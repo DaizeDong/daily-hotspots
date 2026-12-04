@@ -8,7 +8,7 @@ founder's post surfaces by *identity* (pre-viral) instead of only by keyword luc
   * ``config/roster.json`` in the PRIVATE companion: the owner's entries (``enabled`` is owner
     intent). The skill never writes it; config.schema.json defines it and the vendored loader
     validates it.
-  * ``data/roster-state.json`` (DATA): the rotation cursor, the committed rotation receipts and the
+  * ``the roster-state node`` (DATA): the rotation cursor, the committed rotation receipts and the
     yield engine's reversible suppressions. ``load_roster`` removes suppressed handles from the
     owner roster; ``save_roster`` writes only this file.
 
@@ -40,7 +40,6 @@ SKILL = "daily-hotspots"
 ROSTER_SCHEMA_VERSION = 1
 
 # The runtime state file in the companion's DATA directory, and its own schema version.
-STATE_NAME = "roster-state.json"
 STATE_SCHEMA_VERSION = 1
 
 # Twitter handles: 1-15 chars, ASCII letters/digits/underscore, no leading '@'.
@@ -508,21 +507,24 @@ class RosterPathNotInitialized(RuntimeError):
 def find_roster_path(explicit: str | None = None) -> Path | None:
     """The runtime roster file, or None when the tool is UNINITIALIZED. Creates nothing.
 
-    Without ``explicit`` this is ``data/roster-state.json`` in the companion's DATA directory (the
-    owner's entries come from config/roster.json through the loader). An explicit ``--roster`` names
-    one combined file. Both directions refuse a path inside this repository.
+    Without ``explicit`` this is the companion's ``roster-state`` node (the owner's entries come from
+    config/roster.json through the loader). An explicit ``--roster`` names one combined file. Both
+    directions refuse a path inside this repository.
     """
-    from config_paths import resolver
-    dd = resolver()
+    import store
     if explicit:
-        p = Path(explicit).expanduser()
-        dd.assert_outside_own_repo(p, SKILL)
+        p = Path(explicit).expanduser().resolve()
+        if p.is_relative_to(store.ROOT):
+            raise RuntimeError("an explicit roster must live outside this public repository")
         return p
-    from config_paths import data_directory
-    base = data_directory()
-    if base is None:
-        return None
-    return Path(base) / STATE_NAME
+    return store.find("roster-state")
+
+
+def is_state_file(path) -> bool:
+    """Whether ``path`` is the companion's roster-state node rather than one combined roster file."""
+    import store
+    state = store.find("roster-state")
+    return state is not None and Path(path).resolve() == state.resolve()
 
 
 def resolve_roster_path(explicit: str | None = None) -> Path:
@@ -540,8 +542,8 @@ def resolve_roster_path(explicit: str | None = None) -> Path:
 
 def resolve_config_roster_path(config_dir) -> Path:
     """The runtime roster file of the selected companion, without another invocation's override."""
-    from config_paths import data_directory
-    return data_directory(config_dir) / STATE_NAME
+    import store
+    return store.path("roster-state", config_dir)
 
 
 def _empty() -> dict:
@@ -573,7 +575,7 @@ def owner_entries() -> tuple:
 
 
 def read_state(p: Path) -> tuple:
-    """``(state, error)`` for data/roster-state.json; absent is the empty state without error."""
+    """``(state, error)`` for the roster-state node; absent is the empty state without error."""
     if not p.is_file():
         return {}, None
     try:
@@ -610,7 +612,7 @@ def read_roster(path) -> tuple:
     """``(roster, error)`` for a runtime roster file: the composed roster for the state file, the
     whole file otherwise. A non-None error means the roster must not be written back."""
     p = Path(path)
-    if p.name != STATE_NAME:
+    if not is_state_file(p):
         return _read_roster_file(p)
     entries, err = owner_entries()
     if err is not None:
@@ -662,7 +664,7 @@ def load_roster(path: str | None = None, warn: bool = True) -> dict:
 def save_roster(roster, path: str | None = None) -> Path:
     """Persist the working roster, validating first and always.
 
-    For the companion this writes only data/roster-state.json: the cursor, the receipts, and a
+    For the companion this writes only the roster-state node: the cursor, the receipts, and a
     suppression for every owner-enabled handle the working roster turned off (``set_enabled``).
     Re-enabling a handle lifts its suppression. config/roster.json is never written; a handle that
     is not in it is refused. An explicit ``path`` writes the whole combined roster to that file."""
@@ -671,7 +673,7 @@ def save_roster(roster, path: str | None = None) -> Path:
         raise ValueError("refusing to save invalid roster: " + "; ".join(errs))
     from source_rotation import atomic_json
     p = resolve_roster_path(path)
-    if p.name != STATE_NAME:
+    if not is_state_file(p):
         atomic_json(p, normalize_roster(roster))
         return p
     entries, err = owner_entries()

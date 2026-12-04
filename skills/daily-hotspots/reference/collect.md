@@ -199,7 +199,7 @@ push → archive → digest → watermark. A 1-origin candidate is NOT silently 
 
 **Attribution is the yield engine's lifeblood.** Each recipe tags its evidence with `origin_handle`
 (X account) or `origin_source` (community). That tag is the numerator `scripts/yield.py` replays from
-the archive; the DENOMINATOR is a per-run pulled-count line in `data/archive/pulls-YYYY-MM.jsonl`.
+the archive; the DENOMINATOR is a per-run pulled-count line in `data/sources/pulls/YYYY-MM.jsonl`.
 Backward-compatible extension of the evidence shape, a pre-tag evidence item still parses.
 
 **Wire the denominator, do NOT skip this (else the yield engine is inert).** After the roster loop +
@@ -225,9 +225,9 @@ more origin-tagged evidence); the pulls-log write is the side effect that keeps 
 
 Three properties of that write worth knowing. It is **idempotent**: a re-run of the same `run_id`
 does not double-count a handle, and the report says how many lines were new, how many were duplicates
-and how many named no unit. A pull that FAILED goes to `data/archive/pull-errors-YYYY-MM.jsonl`, a
+and how many named no unit. A pull that FAILED goes to `data/sources/errors/YYYY-MM.jsonl`, a
 deliberately separate file, because `yield.load_pulls` globs `pulls-*.jsonl` and a failure must never
-inflate the denominator. And the run's collection accounting goes to `data/archive/collection-YYYY-MM.jsonl`,
+inflate the denominator. And the run's collection accounting goes to `data/sources/observations/YYYY-MM.jsonl`,
 which `run.build_coverage` replays so the digest can report how many collected signals no candidate
 cluster can be traced back to. `--dry-run` writes none of the three.
 
@@ -532,7 +532,7 @@ Putting a demand lane under `community` skips its parser, its skip ledger and it
 spaces folded to `_`, and the two lanes whose config name differs from their parser name are aliased
 onto it (`sec-edgar-fts` to `sec_fulltext`, `the-muse` to `muse_jobs`, `run.canonical_lane`), so all
 six config spellings below resolve. A key that resolves to no parser is NOT dropped quietly: it is
-written to `data/archive/pull-errors-YYYY-MM.jsonl` with `outcome: "unknown_lane"`, which is how four of
+written to `data/sources/errors/YYYY-MM.jsonl` with `outcome: "unknown_lane"`, which is how four of
 these six were caught being unreachable in the first place.
 
 | lane key (the config spelling) | hand over | what a healthy response looks like |
@@ -554,7 +554,7 @@ lane, same dead upstream, measured 2026-08-29:
 
 - raw, `{"error": "429 Too Many Requests"}` under `the-muse`, gives
   `sources_failed: [{"source": "themuse.com", "error": "error: 429 Too Many Requests", "attempts": 1,
-  "outcome": "failed_after_1_attempts"}]`, a line in `data/archive/pull-errors-YYYY-MM.jsonl`, and nothing
+  "outcome": "failed_after_1_attempts"}]`, a line in `data/sources/errors/YYYY-MM.jsonl`, and nothing
   in the denominator.
 - the same failure pre-parsed upstream into `[]` gives `sources_failed: []`, `"error": null`, and one
   clean line in `pulls-YYYY-MM.jsonl` that reads "we looked and there was nothing". That is

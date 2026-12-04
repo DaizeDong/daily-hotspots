@@ -81,11 +81,11 @@ without it the engine is **inert** (yield stays `unknown`, auto-prune never fire
 Handle drift (`cygaar_dev`→`0xCygaar`) and dead accounts (`statusesCount:0`, 404/suspended) need a
 `get_user_info` lookup over the roster. The producer is **`scripts/identity_sweep.py`**, a pure REST
 caller over twitterapi.io (`GET /twitter/user/info`, `X-API-Key` from `TWITTERAPI_IO_TOKEN`, which
-the task injects with `credvault exec --map <companion>/automation/vault.map.json`),
+the task injects with `credvault exec --map <companion>/config/task-secrets.json`),
 **no MCP, no LLM, deterministic**. It was the one missing wire: `flag_drift_and_dead` + the
 `run.py --yield --user-info` ingest were already built + tested; nothing GENERATED the sweep.
 
-- **What it does**: sweeps every ENABLED handle → writes `data/archive/identity-sweep-YYYY-MM.json`
+- **What it does**: sweeps every ENABLED handle → writes `data/roster/identity/YYYY-MM.json`
   (`{handle: <user data>|null}`), then (`--feed-yield`) pipes it into `run.py --yield --user-info
   <sweep> --write-review` (report-only). What happens to a flag from there is
   `reference/roster-evolution.md`. A transient network error RAISES (fails loud) rather than
@@ -97,12 +97,12 @@ the task injects with `credvault exec --map <companion>/automation/vault.map.jso
 after the destination check, and report abort-notification failures. The native-call helper captures
 the child exit code under `Continue` so incidental stderr text does not replace that result.
 The log path check can fail before a file exists; consult console diagnostics in that case.
-- **Manual run**: `credvault exec --map <companion>/automation/vault.map.json -- python scripts/identity_sweep.py --feed-yield` (respects `DAILY_HOTSPOTS_CONFIG`).
+- **Manual run**: `credvault exec --map <companion>/config/task-secrets.json -- python scripts/identity_sweep.py --feed-yield` (respects `DAILY_HOTSPOTS_CONFIG`).
 
 ## Opt-in completeness scan, `DailyHotspotsCompleteness`
 
 Declared with `enabled: false`: `wrapper.ps1 -CompletenessOnly` daily at 09:11 names every date
-without a digest (`data/archive/completeness.json`). Turn it on with `"enabled": true` for its ID in the
+without a digest (`data/completeness.json`). Turn it on with `"enabled": true` for its ID in the
 companion's `automation/tasks.local.json` and re-run `install-skill`.
 
 ## Base due/tick integration (A + B)

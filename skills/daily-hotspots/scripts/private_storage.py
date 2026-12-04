@@ -134,8 +134,11 @@ def prove(requested):
     return path
 
 
-def resolve_log_path(log_dir, name):
-    """Resolve and check a runtime log path without creating any files."""
+def resolve_log_path(log_dir, name, run_id=None):
+    """Resolve and check a runtime log path without creating any files.
+
+    A daily run logs into its run folder (`run-log`); the weekly and monthly tasks log into the
+    machine-local `task-logs` tree; an explicit log directory must pass the companion check."""
     if (not name or name in {'.', '..'} or name.lower() == '.git'
             or any(c in name for c in '/\\\\:<>"|?*') or any(ord(c) < 32 for c in name)
             or name.endswith((' ', '.'))
@@ -143,12 +146,15 @@ def resolve_log_path(log_dir, name):
         raise RuntimeError('log name must be a non-reserved basename')
     if name.lower().endswith('.gz') or name.lower() == 'compression.json':
         raise RuntimeError('compressed log archives are not runtime append targets')
-    if log_dir:
-        directory = Path(log_dir)
+    import store
+    if run_id:
+        target = authorize_write(store.path('run-log', run=store.run_key(run_id)))
+    elif log_dir:
+        target = authorize_write(Path(log_dir) / name)
     else:
-        from archive import resolve_archive_dir
-        directory = resolve_archive_dir() / 'logs'
-    return authorize_write(directory / name)
+        target = store.path('task-logs', sub=name)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    return target
 
 
 def transport_dir(run_directory):
@@ -188,13 +194,14 @@ def publication_target(config_dir):
         urls = _run(git + ['remote', 'get-url', *options, '--all', remote]).splitlines()
         if len(urls) != 1 or not urls[0]:
             raise RuntimeError('publication requires exactly one fetch and push destination')
-    import roster
-    roster_path = prove(roster.resolve_config_roster_path(str(selected)))
-    if not roster_path.is_relative_to(repo) or _repository_root(roster_path) != repo:
-        raise RuntimeError('runtime roster must share the PRIVATE publication repository')
+    import store
+    root = store.require(str(selected))
+    if root.resolve() != repo.resolve():
+        raise RuntimeError('the companion root must be the PRIVATE publication repository')
     return {'local_branch': local, 'remote': remote, 'branch': branch,
             'refspec': 'HEAD:' + merge, 'repository_root': str(repo),
-            'roster_pathspec': roster_path.relative_to(repo).as_posix()}
+            'roster_pathspec': store.relative('roster-state', str(root)),
+            'data_pathspecs': store.data_pathspecs(str(root))}
 
 
 def main(argv=None):
@@ -207,6 +214,7 @@ def main(argv=None):
     log = commands.add_parser('log-path')
     log.add_argument('--log-dir')
     log.add_argument('--name', required=True)
+    log.add_argument('--run-id')
     publication = commands.add_parser('publication')
     publication.add_argument('--config-dir', required=True)
     transport = commands.add_parser('transport-dir')
@@ -216,7 +224,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         if args.command == 'log-path':
-            print(resolve_log_path(args.log_dir, args.name))
+            print(resolve_log_path(args.log_dir, args.name, args.run_id))
         elif args.command == 'transport-dir':
             print(transport_dir(args.run_dir))
         elif args.command == 'prove-path':

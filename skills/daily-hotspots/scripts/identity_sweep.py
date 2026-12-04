@@ -13,11 +13,11 @@ This is it, a pure REST caller (NO MCP, NO LLM, deterministic) over twitterapi.i
 
 It sweeps every ENABLED rostered handle, writes ``{handle: <data>|null}`` (null = 404 / gone),
 and (with --feed-yield) hands it to ``run.py --yield --user-info <sweep> --write-review`` so the
-flags land in ``archive/roster-review.md`` (report-only; never auto-removes, a rename is a human
+flags land in the roster review (data/roster/review.md) (report-only; never auto-removes, a rename is a human
 edit, §9).
 
 The token comes only from the TWITTERAPI_IO_TOKEN environment variable, which the scheduled task
-injects from the credential vault (`credvault exec --map <companion>/automation/vault.map.json`).
+injects from the credential vault (`credvault exec --map <companion>/config/task-secrets.json`).
 It is NEVER printed.
 
 Usage:
@@ -48,13 +48,13 @@ TOKEN_VAR = "TWITTERAPI_IO_TOKEN"
 
 def load_token() -> str:
     """The twitterapi.io token from ``$TWITTERAPI_IO_TOKEN`` (NEVER logged). Nothing else is read:
-    the caller injects it, e.g. ``credvault exec --map <companion>/automation/vault.map.json -- ...``."""
+    the caller injects it, e.g. ``credvault exec --map <companion>/config/task-secrets.json -- ...``."""
     tok = os.environ.get(TOKEN_VAR, "").strip()
     if tok:
         return tok
     raise SystemExit(
         f"no twitterapi.io token: ${TOKEN_VAR} is unset. Run through "
-        f"`credvault exec --map <companion>/automation/vault.map.json -- ...` (the scheduled task does)."
+        f"`credvault exec --map <companion>/config/task-secrets.json -- ...` (the scheduled task does)."
     )
 
 
@@ -158,7 +158,7 @@ def summarize(roster: dict, infos: dict) -> dict:
 def main(argv: list | None = None) -> int:
     ap = argparse.ArgumentParser(description="Monthly get_user_info identity sweep (§9 producer)")
     ap.add_argument("--roster", default=None, help="explicit combined roster file (else the companion roster)")
-    ap.add_argument("--out", default=None, help="sweep JSON out path (default: <config>/archive/identity-sweep-<YYYY-MM>.json)")
+    ap.add_argument("--out", default=None, help="sweep JSON out path (default: the identity-sweeps node for this month)")
     ap.add_argument("--feed-yield", action="store_true", help="after the sweep, run run.py --yield --user-info <out> --write-review")
     ap.add_argument("--delay", type=float, default=0.15, help="seconds between calls (politeness; serial fallback only)")
     ap.add_argument("--timeout", type=float, default=20.0, help="per-request timeout seconds")
@@ -169,9 +169,10 @@ def main(argv: list | None = None) -> int:
     if a.out:
         out = Path(a.out)
     else:
-        arch = R.resolve_roster_path(a.roster).parent / "archive"
-        out = arch / f"identity-sweep-{datetime.now(timezone.utc):%Y-%m}.json"
+        import store
+        out = store.path("identity-sweeps", month=f"{datetime.now(timezone.utc):%Y-%m}")
     out = private_storage.prove_report(out)
+    out.parent.mkdir(parents=True, exist_ok=True)
 
     roster = R.load_roster(a.roster)
     token = load_token()

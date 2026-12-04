@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Keep compact replay inputs and durable claims in the companion (path-checked; PRIVATE publication is enforced at commit time).
+"""Keep each run's replay inputs and durable claims in its `runs` folder (path-checked; PRIVATE publication is enforced at commit time).
 
 Completed workspaces can be compacted after both replay files and the finalization
 claim are preserved. Uncertain or incomplete runs keep their recovery inputs.
@@ -33,32 +33,14 @@ class RunStoreError(RuntimeError):
     """Refusal on a WRITE path. Readers degrade; writers raise (see archive.py for the same seam)."""
 
 
-def _archive_root() -> Path:
-    """Expose the existing archive resolver to both Python and the wrapper."""
-    import archive as arch
-    from private_storage import prove
-    archive_dir = arch.find_archive_dir()
-    if archive_dir is None:
-        raise RunStoreError(
-            "PRIVATE companion is not initialized; set DAILY_HOTSPOTS_CONFIG before running")
-    return prove(archive_dir)
-
-
-def _workspace_root() -> Path:
-    """Resolve an explicit run root or the archive's temporary workspace directory."""
-    override = os.environ.get("DAILY_HOTSPOTS_RUN_ROOT", "").strip()
-    if override:
-        return Path(os.path.expanduser(override))
-    return _archive_root() / "workspaces"
-
-
-def run_dir(run_id: str, create: bool = True) -> Path:
-    """Check the resolved PRIVATE destination before creating any run directory."""
+def run_dir(run_id: str, create: bool = True, companion=None) -> Path:
+    """The run's `run-workspace` node, checked as a PRIVATE destination before it is created."""
     if not _RUN_ID_RE.fullmatch(run_id or ""):
         raise RunStoreError("run_id %r is not a safe directory name" % (run_id,))
+    import store
     from private_storage import prove
     try:
-        directory = prove(_workspace_root() / run_id)
+        directory = prove(store.path("run-workspace", companion, run=store.run_key(run_id)))
     except (OSError, ValueError, RuntimeError) as exc:
         raise RunStoreError("cannot establish PRIVATE run workspace: " + str(exc)) from exc
     if create:
@@ -75,22 +57,8 @@ def _run_date(run_id: str) -> str:
     return m.group(1)
 
 
-def keep_dir(archive_dir, run_id: str) -> Path:
-    """`runs/<slug>`, where the slug is the run id minus its `daily-` prefix.
-
-    Deliberately NOT `runs/<date>`. That was the first shape and it silently ate a run: the migration
-    of 2026-08-01 had both `daily-2026-08-01` and `daily-2026-08-01-rerun-1214`, both resolved to the
-    same date directory, and the second overwrote the first with no error and no report. Two runs
-    that happened are two runs to keep. The slug still begins with the date, so the directory still
-    sorts chronologically.
-    """
-    _run_date(run_id)                      # validates that a date is present at all
-    slug = run_id[len("daily-"):] if run_id.startswith("daily-") else run_id
-    return Path(archive_dir) / "runs" / slug
-
-
-def promote(src, archive_dir, run_id: str, dry_run: bool = False) -> dict:
-    """Copy the allow-listed slice of one run's scratch into the tracked archive.
+def promote(src, companion, run_id: str, dry_run: bool = False) -> dict:
+    """Copy the allow-listed slice of one run's workspace into its run folder (run-candidates, run-result).
 
     Returns a report naming everything promoted AND everything skipped with the reason, because a
     retention policy that quietly drops things is indistinguishable from data loss. Missing scratch
@@ -100,9 +68,12 @@ def promote(src, archive_dir, run_id: str, dry_run: bool = False) -> dict:
     src = exclusive_path(src, inspect_tree=True)
     if not src.is_dir():
         raise RunStoreError("run scratch does not exist: %s" % src)
-    dest = exclusive_path(keep_dir(archive_dir, run_id), inspect_tree=True)
-    from config_paths import resolver
-    resolver().assert_outside_own_repo(dest, SKILL)
+    import store
+    _run_date(run_id)
+    key = store.run_key(run_id)
+    targets = {"candidates.json": store.path("run-candidates", companion, run=key),
+               "result.json": store.path("run-result", companion, run=key)}
+    dest = exclusive_path(targets["candidates.json"].parent, inspect_tree=False)
 
     promoted, skipped = [], []
     for canonical, (aliases, cap) in KEEP.items():
@@ -122,7 +93,7 @@ def promote(src, archive_dir, run_id: str, dry_run: bool = False) -> dict:
                             "looked_for": list(aliases)})
             continue
         p, size = chosen
-        target = dest / canonical
+        target = targets[canonical]
         # Never overwrite a kept file with different bytes. The archive is the record; a promotion
         # that quietly replaces yesterday's record is the same defect as the digest clobber this
         # remediation already fixed one layer up. Identical bytes are an idempotent re-run and pass.
@@ -140,10 +111,11 @@ def promote(src, archive_dir, run_id: str, dry_run: bool = False) -> dict:
             "promoted": promoted, "skipped": skipped, "dry_run": bool(dry_run)}
 
 
-def finalization_dir(archive_dir=None) -> Path:
-    """Resolve the durable handoff-claim namespace, separate from delivery claims."""
+def handoff_claim(run_id: str, companion=None) -> Path:
+    """The run's durable handoff claim (`run-handoff`), separate from its delivery claim."""
+    import store
     from private_storage import prove
-    return prove(Path(archive_dir) / 'finalizations' if archive_dir else _archive_root() / 'finalizations')
+    return prove(store.path("run-handoff", companion, run=store.run_key(run_id)))
 
 
 def _workspace_entries(directory: Path) -> dict:
@@ -165,23 +137,20 @@ def _workspace_entries(directory: Path) -> dict:
     return entries
 
 
-def compact(src, archive_dir, run_id: str, dry_run: bool = False) -> dict:
+def compact(src, companion, run_id: str, dry_run: bool = False) -> dict:
     """Retire one completed workspace only after its exact replay core is safe."""
-    from private_storage import exclusive_path, prove, _repository_root
+    from private_storage import exclusive_path, prove
     from finalize_handoff import prior_claim
     src = exclusive_path(src, inspect_tree=True)
-    archive_dir = prove(exclusive_path(archive_dir))
-    if (not _RUN_ID_RE.fullmatch(run_id or '') or src.name != run_id or not src.is_dir()
-            or archive_dir.is_relative_to(src)):
-        raise RunStoreError('compact requires one existing run-id workspace outside its archive core')
+    if (not _RUN_ID_RE.fullmatch(run_id or '') or not src.is_dir()
+            or src.resolve() != run_dir(run_id, create=False, companion=companion).resolve()):
+        raise RunStoreError("compact requires the run's own existing workspace")
     src = prove(src)
-    if _repository_root(src) != _repository_root(archive_dir):
-        raise RunStoreError('workspace and archive must share the same PRIVATE companion')
     report = {'run_id': run_id, 'src': str(src), 'eligible': False,
               'removed': False, 'dry_run': bool(dry_run)}
     try:
         entries = _workspace_entries(src)
-        claim = prior_claim(run_id, finalization_dir(archive_dir))
+        claim = prior_claim(run_id, handoff_claim(run_id, companion))
         if claim is None or claim[1]['state'] != 'completed':
             return {**report, 'reason': 'finalization_missing_or_uncertain'}
         candidate = src/'candidates.json'
@@ -200,7 +169,7 @@ def compact(src, archive_dir, run_id: str, dry_run: bool = False) -> dict:
             return {**report, 'reason': 'core_does_not_match_completed_claim'}
     except (RunStoreError, ValueError, TypeError) as exc:
         return {**report, 'reason': str(exc)}
-    promotion = promote(src, archive_dir, run_id, dry_run=dry_run)
+    promotion = promote(src, companion, run_id, dry_run=dry_run)
     if promotion['skipped'] or len(promotion['promoted']) != len(KEEP):
         return {**report, 'reason': 'core_promotion_incomplete', 'promotion': promotion}
     report.update(eligible=True, promotion=promotion)
@@ -211,11 +180,10 @@ def compact(src, archive_dir, run_id: str, dry_run: bool = False) -> dict:
         preserved = exclusive_path(destination/name)
         if preserved.read_bytes() != expected:
             return {**report, 'eligible': False, 'reason': 'promoted_core_changed'}
-    durable = prior_claim(run_id, finalization_dir(archive_dir))
+    durable = prior_claim(run_id, handoff_claim(run_id, companion))
     if durable is None or durable[1] != claim[1] or _workspace_entries(src) != entries:
         raise RunStoreError('workspace or finalization changed before compaction')
     prove(src)
-    prove(archive_dir)
     # Remove only the inspected leaves; a newly created entry makes rmdir fail.
     # Recheck each leaf so a replaced file or link is never followed into deletion.
     for path in sorted(entries, key=lambda item: (len(item.parts), str(item)), reverse=True):
@@ -238,55 +206,34 @@ def _cli(argv=None) -> int:
     ap = argparse.ArgumentParser(description="PRIVATE run workspaces and verified compaction")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
-    p = sub.add_parser("archive", help="print the proved archive path without creating it")
-    p.add_argument("--relative-to", help="return a pathspec inside this same PRIVATE worktree")
-
     p = sub.add_parser("dir", help="resolve and create the run workspace inside the companion")
     p.add_argument("run_id")
     p.add_argument("--no-create", action="store_true")
 
-    p = sub.add_parser("promote", help="copy the keep-slice of one run into the tracked archive")
+    p = sub.add_parser("promote", help="copy the keep-slice of one run's workspace into its run folder")
     p.add_argument("run_id")
-    p.add_argument("--src", default="", help="scratch dir (default: the resolved one for run_id)")
-    p.add_argument("--archive-dir", default="")
+    p.add_argument("--src", default="", help="workspace (default: the run's own)")
+    p.add_argument("--companion", default="")
     p.add_argument("--dry-run", action="store_true")
 
     p = sub.add_parser("compact", help="preserve the replay core and remove one completed workspace")
     p.add_argument("run_id")
     p.add_argument("--src", default="")
-    p.add_argument("--archive-dir", default="")
+    p.add_argument("--companion", default="")
     p.add_argument("--dry-run", action="store_true")
 
     a = ap.parse_args(argv)
-    if a.cmd == "archive":
-        try:
-            archive_dir = _archive_root()
-            if a.relative_to:
-                from private_storage import prove, _repository_root
-                companion = prove(a.relative_to)
-                existing = archive_dir
-                while not existing.exists():
-                    existing = existing.parent
-                if _repository_root(existing) != _repository_root(companion):
-                    raise RunStoreError("archive and commit destination must share the same PRIVATE worktree")
-                print(archive_dir.relative_to(companion).as_posix())
-            else:
-                print(archive_dir)
-        except (OSError, ValueError, RuntimeError) as exc:
-            raise RunStoreError("cannot establish PRIVATE archive: " + str(exc)) from exc
-        return 0
     if a.cmd == "dir":
         print(run_dir(a.run_id, create=not a.no_create))
         return 0
 
-    import archive as arch  # noqa: PLC0415  (reader seam: resolve the companion the one blessed way)
-    archive_dir = a.archive_dir or arch.find_archive_dir()
-    if not archive_dir:
-        raise RunStoreError(
-            "the private companion archive is not initialized, so there is nowhere to promote to.\n"
-            "Set $DAILY_HOTSPOTS_CONFIG to the companion repo and retry.")
+    import store
+    try:
+        companion = store.require(a.companion or None)
+    except store.ArchiveDirNotInitialized as exc:
+        raise RunStoreError(str(exc)) from exc
     operation = compact if a.cmd == 'compact' else promote
-    rep = operation(a.src or run_dir(a.run_id, create=False), archive_dir, a.run_id, a.dry_run)
+    rep = operation(a.src or run_dir(a.run_id, create=False, companion=companion), companion, a.run_id, a.dry_run)
     print(json.dumps(rep, ensure_ascii=False, indent=2))
     if a.cmd == 'compact':
         return 0 if rep['eligible'] else 4

@@ -17,7 +17,7 @@
     }
   },
   "x-config": {
-    "schema_version": 1,
+    "schema_version": 2,
     "skill": "daily-hotspots",
     "discovery": {
       "env": "DAILY_HOTSPOTS_CONFIG",
@@ -25,17 +25,17 @@
     },
     "documents": {
       "watchlist": {
-        "artifact": "config-watchlist"
+        "node": "watchlist"
       },
       "roster": {
-        "artifact": "config-roster"
+        "node": "roster"
       }
     },
     "secrets": {
       "pseudonym_salt": {
         "sources": [
           "env:DAILY_HOTSPOTS_PSEUDONYM_SALT",
-          "artifact:secret-pseudonym-salt"
+          "node:pseudonym-salt"
         ],
         "description": "HMAC salt behind author pseudonyms; changing it breaks pseudonym continuity"
       },
@@ -81,13 +81,9 @@
         "type": "string",
         "description": "schedule-reminder database the ledger reads."
       },
-      "DAILY_HOTSPOTS_RUN_ROOT": {
-        "type": "string",
-        "description": "Root of the temporary PRIVATE run workspaces."
-      },
       "DAILY_HOTSPOTS_RUN_DIR": {
         "type": "string",
-        "description": "Set by the wrapper: this run's workspace."
+        "description": "Set by the wrapper: this run's workspace (the run-workspace node)."
       },
       "DAILY_HOTSPOTS_HEALTH_REPORT": {
         "type": "string",

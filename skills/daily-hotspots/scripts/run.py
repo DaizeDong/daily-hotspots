@@ -56,6 +56,7 @@ from verify_gate import gate_batch, route_below_gate, COMMUNITY_PULSE
 from lib import community_source_set
 import push_card as pc
 import archive as ar
+import store
 import digest as dg
 import roster as rt
 import source_rotation as rotation
@@ -81,24 +82,23 @@ import source_rotation as rotation
 
 
 
-def pulls_log_path(archive_dir: str | None = None, now=None):
-    """Month-sharded pulls-log path: ``archive/pulls-YYYY-MM.jsonl`` (§5.1). One file per month keeps
-    the append-only denominator ledger bounded; yield.load_pulls globs ``pulls-*.jsonl`` across
-    months. Resolves via the same config-dir probe archive.py uses (or an explicit archive_dir)."""
+def pulls_log_path(companion: str | None = None, now=None):
+    """Month-sharded pulls-log path, the `pulls` node (§5.1). One file per month keeps the
+    append-only denominator ledger bounded; yield.load_pulls reads every month's entry."""
     now = now or now_utc()
-    return ar.resolve_archive_dir(archive_dir) / f"pulls-{now.year:04d}-{now.month:02d}.jsonl"
+    return store.path("pulls", companion, month=f"{now.year:04d}-{now.month:02d}")
 
 
-def pull_errors_log_path(archive_dir: str | None = None, now=None):
-    """Month-sharded FAILED-pull ledger: ``archive/pull-errors-YYYY-MM.jsonl``.
+def pull_errors_log_path(companion: str | None = None, now=None):
+    """Month-sharded FAILED-pull ledger, the `pull-errors` node.
 
-    Deliberately a SEPARATE file from ``pulls-YYYY-MM.jsonl``: yield.load_pulls globs ``pulls-*.jsonl``
+    Deliberately a SEPARATE node from `pulls`: yield.load_pulls reads every `pulls` entry
     and counts every line it finds as one observation of the origin, so a failure recorded in that
     file would be read as "we looked and there was nothing", which is exactly how an unreachable
     source becomes an auto-prune recommendation. The failure is still WRITTEN, in full, next to the
     denominator it is deliberately kept out of."""
     now = now or now_utc()
-    return ar.resolve_archive_dir(archive_dir) / f"pull-errors-{now.year:04d}-{now.month:02d}.jsonl"
+    return store.path("pull-errors", companion, month=f"{now.year:04d}-{now.month:02d}")
 
 
 def pull_identity(rec) -> tuple | None:
@@ -115,15 +115,13 @@ def pull_identity(rec) -> tuple | None:
     return (str(rec.get("run_id") or ""), "handle" if handle else "source", str(unit).strip().lower())
 
 
-def _ledger_identities(base, prefix: str) -> set:
-    """Every pull identity already recorded in ``<base>/<prefix>*.jsonl``, across month shards.
+def _ledger_identities(address: str, companion=None) -> set:
+    """Every pull identity already recorded in the month entries of ``address`` (pulls or pull-errors).
 
     Reads ALL shards, not just the current month, because a re-run that crosses midnight on the last
     day of a month would otherwise write today's shard, not see yesterday's, and duplicate."""
     keys: set = set()
-    if not base.is_dir():
-        return keys
-    for f in sorted(base.glob(prefix + "*.jsonl")):
+    for f, _month in sorted(store.entries(address, companion), key=lambda e: e[0]):
         with f.open(encoding="utf-8", errors="replace") as ledger:
             for line in ledger:
                 line = line.strip()
@@ -156,7 +154,7 @@ def _append_jsonl(path, records) -> None:
     rotation.atomic_bytes(path, previous+appended)
 
 
-def append_pulls_report(records, archive_dir: str | None = None, now=None,
+def append_pulls_report(records, companion: str | None = None, now=None,
                         dry_run: bool = False) -> dict:
     """Append the pulls-log (the yield DENOMINATOR, §5.1/§8) IDEMPOTENTLY, and report what it did.
 
@@ -183,10 +181,10 @@ def append_pulls_report(records, archive_dir: str | None = None, now=None,
     if dry_run or not records:
         return rep
     observed, failed = split_pulls(records)
-    base = ar.resolve_archive_dir(archive_dir)
+    store.require(companion)
 
-    def _dedup(batch, prefix):
-        seen = _ledger_identities(base, prefix)
+    def _dedup(batch, address):
+        seen = _ledger_identities(address, companion)
         keep, dupes, unkeyed = [], [], 0
         for rec in batch:
             k = pull_identity(rec)
@@ -202,8 +200,8 @@ def append_pulls_report(records, archive_dir: str | None = None, now=None,
         return keep, dupes, unkeyed
 
     if observed:
-        keep, dupes, unkeyed = _dedup(observed, "pulls-")
-        path = pulls_log_path(archive_dir, now)
+        keep, dupes, unkeyed = _dedup(observed, "pulls")
+        path = pulls_log_path(companion, now)
         if keep:
             _append_jsonl(path, keep)
         rep["path"] = path
@@ -212,8 +210,8 @@ def append_pulls_report(records, archive_dir: str | None = None, now=None,
         rep["duplicates"] = dupes
         rep["unkeyed"] = unkeyed
     if failed:
-        keep, dupes, _unkeyed = _dedup(failed, "pull-errors-")
-        epath = pull_errors_log_path(archive_dir, now)
+        keep, dupes, _unkeyed = _dedup(failed, "pull-errors")
+        epath = pull_errors_log_path(companion, now)
         if keep:
             _append_jsonl(epath, keep)
         rep["errors_path"] = epath
@@ -222,11 +220,11 @@ def append_pulls_report(records, archive_dir: str | None = None, now=None,
     return rep
 
 
-def append_pulls(records, archive_dir: str | None = None, now=None, dry_run: bool = False):
+def append_pulls(records, companion: str | None = None, now=None, dry_run: bool = False):
     """Idempotent pulls-log append; returns the DENOMINATOR path, or None when nothing was
     denominator-bound (dry-run, empty input, or a batch of failed pulls only). The full accounting,
     including how many records were skipped as duplicates, is append_pulls_report."""
-    return append_pulls_report(records, archive_dir, now, dry_run)["path"]
+    return append_pulls_report(records, companion, now, dry_run)["path"]
 
 
 # --------------------------------------------------------------------------- collection ledger
@@ -239,11 +237,11 @@ def append_pulls(records, archive_dir: str | None = None, now=None, dry_run: boo
 # --sources leg persists what it collected, keyed by run_id, and the --in leg reads it back and
 # reports the difference as an explicit GAP.
 
-def collection_log_path(archive_dir: str | None = None, now=None):
-    """Month-sharded collection ledger: ``archive/collection-YYYY-MM.jsonl``. The name deliberately
-    does NOT start with ``pulls-``, so yield.load_pulls cannot mistake it for a denominator line."""
+def collection_log_path(companion: str | None = None, now=None):
+    """Month-sharded collection ledger, the `observations` node: a separate node from `pulls`, so
+    yield.load_pulls cannot mistake it for a denominator line."""
     now = now or now_utc()
-    return ar.resolve_archive_dir(archive_dir) / f"collection-{now.year:04d}-{now.month:02d}.jsonl"
+    return store.path("observations", companion, month=f"{now.year:04d}-{now.month:02d}")
 
 
 def signal_key(item) -> str:
@@ -427,28 +425,25 @@ def merge_collection_records(previous, current):
     return merged
 
 
-def append_collection(record: dict, archive_dir: str | None = None, now=None,
+def append_collection(record: dict, companion: str | None = None, now=None,
                       dry_run: bool = False):
     """Append ONE collection record. WRITER: no try/except, an IO failure propagates.
 
     Attempts remain append-only; load_collection combines evidence for the same run."""
     if dry_run or not record:
         return None
-    path = collection_log_path(archive_dir, now)
+    path = collection_log_path(companion, now)
     _append_jsonl(path, [record])
     return path
 
 
-def load_collection(run_id: str, archive_dir: str | None = None, *, strict: bool = False) -> dict | None:
+def load_collection(run_id: str, companion: str | None = None, *, strict: bool = False) -> dict | None:
     """The collection record for ``run_id``, or None when no --sources leg recorded one.
 
     READER: degrades. None is NOT "zero signals collected"; build_coverage reports it as an
     UNMEASURED field, so a missing collection leg and a genuinely empty one never print the same."""
-    base = ar.find_archive_dir(archive_dir)
-    if base is None or not base.is_dir():
-        return None
     found = None
-    for f in sorted(base.glob("collection-*.jsonl")):
+    for f, _month in sorted(store.entries("observations", companion), key=lambda e: e[0]):
         with f.open(encoding="utf-8", errors="strict" if strict else "replace") as ledger:
             for line in ledger:
                 line = line.strip()
@@ -826,7 +821,7 @@ def _held_process_result(candidates, run_id, error, *, collection=None, health=N
 
 def process(candidates: list[dict], cfg: dict | None = None, ledger=None,
             dry_run: bool = False, run_id: str | None = None,
-            archive_dir: str | None = None, bandit_arms: dict | None = None,
+            companion: str | None = None, bandit_arms: dict | None = None,
             bandit_seed: int = 0, persist_bandit: bool = False,
             collection: dict | None = None, health=None) -> dict:
     dry_run = pc.preview_mode(dry_run)
@@ -959,7 +954,7 @@ def process(candidates: list[dict], cfg: dict | None = None, ledger=None,
     # ---- coverage accounting (see build_coverage): the funnel from collected signal to shipped
     # card, with every unmeasured field named. ``collection`` is injectable for tests; by default it
     # is read back from the collection ledger the --sources leg wrote for this same run_id.
-    coll = collection if collection is not None else load_collection(run_id, archive_dir)
+    coll = collection if collection is not None else load_collection(run_id, companion)
     coverage = build_coverage(candidates, cards, below_sources, community_pulse, suppressed,
                               g, pushed, coll, health=health)
 
@@ -972,7 +967,7 @@ def process(candidates: list[dict], cfg: dict | None = None, ledger=None,
     digest_path = None
     if not dry_run:
         try:
-            digest_path = str(dg.write_digest_file(md, archive_dir))
+            digest_path = str(dg.write_digest_file(md, companion))
         except Exception as e:
             digest_path = None
             errors.append({"stage": "digest_file", "err": repr(e)[:200]})
@@ -1012,7 +1007,7 @@ def process(candidates: list[dict], cfg: dict | None = None, ledger=None,
                                seen_keys=pulse_seen_keys)
         if not dry_run and pushed:
             try:
-                digest_path = str(dg.write_digest_file(md, archive_dir))
+                digest_path = str(dg.write_digest_file(md, companion))
             except Exception as exc:
                 errors.append({"stage": "digest_file", "err": repr(exc)[:200]})
 
@@ -1021,7 +1016,7 @@ def process(candidates: list[dict], cfg: dict | None = None, ledger=None,
     # test/preview run with $DAILY_HOTSPOTS_CONFIG set can't leak fake cards into the real archive.
     archived = []
     for c in archivable:
-        status, detail = ar.archive_card(c, archive_dir, cfg, dry_run=dry_run)
+        status, detail = ar.archive_card(c, companion, cfg, dry_run=dry_run)
         if status in ("archived", "would-archive"):
             c["archived"] = True
             archived.append(c["title"])
@@ -1176,12 +1171,13 @@ def _run_sources(a) -> int:
         payload = {}
     try:
         run_id = a.run_id or f"daily-{now_utc().date().isoformat()}"
-        archive = (ar.find_archive_dir(a.archive_dir or None) if a.dry_run
-                   else ar.resolve_archive_dir(a.archive_dir or None))
+        companion = a.companion or None
+        if not a.dry_run:
+            store.require(companion)
         roster_path = rt.find_roster_path(a.roster or None)
-        with rotation.collection_lock(archive, roster_path, dry_run=a.dry_run):
+        with rotation.collection_lock(companion, dry_run=a.dry_run):
             roster = rt.load_roster(path=a.roster or None)
-            batch = rotation.prepare(roster, cfg, run_id, archive, roster_path, dry_run=a.dry_run)
+            batch = rotation.prepare(roster, cfg, run_id, companion, roster_path, dry_run=a.dry_run)
             out = collect_sources(roster=batch['roster'],
                                   roster_responses=payload.get("roster_responses"),
                                   community=payload.get("community"),
@@ -1189,14 +1185,14 @@ def _run_sources(a) -> int:
                                   run_id=run_id, new_sources=payload.get("new_sources"),
                                   roster_plan=batch['plan'])
             coll = build_collection_record(out, cfg=cfg, run_id=run_id, health=payload.get("health"))
-            previous = (load_collection(run_id, a.archive_dir or None, strict=True)
+            previous = (load_collection(run_id, companion, strict=True)
                         if not a.dry_run else None)
             coll = merge_collection_records(previous, coll)
             # Save the signals before receipts can make their source consumable. A retry
             # can finish denominator persistence from this durable snapshot without refetch.
-            cpath = append_collection(coll, a.archive_dir or None, dry_run=a.dry_run)
-            receipt = append_pulls_report(coll['pull_records'], a.archive_dir or None, dry_run=a.dry_run)
-            confirmed = {key[2] for key in _ledger_identities(archive, 'pulls-')
+            cpath = append_collection(coll, companion, dry_run=a.dry_run)
+            receipt = append_pulls_report(coll['pull_records'], companion, dry_run=a.dry_run)
+            confirmed = {key[2] for key in _ledger_identities('pulls', companion)
                          if key[0] == run_id and key[1] == 'handle'} if not a.dry_run else set()
             rotation_result = rotation.commit(batch, confirmed, roster_path, dry_run=a.dry_run)
     except (OSError, RuntimeError, ValueError, TypeError) as exc:
@@ -1228,8 +1224,8 @@ def _run_yield(a) -> int:
     daily-radar CLI is the single documented surface for both the pipeline and its self-evolve loop."""
     Y = importlib.import_module("yield")
     yargs: list[str] = []
-    if a.archive_dir:
-        yargs += ["--archive-dir", a.archive_dir]
+    if a.companion:
+        yargs += ["--companion", a.companion]
     if a.roster:
         yargs += ["--roster", a.roster]
     if a.apply:
@@ -1258,7 +1254,7 @@ def main() -> int:
     ap.add_argument("--in", dest="infile", default="")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--run-id", default="")
-    ap.add_argument("--archive-dir", default="")
+    ap.add_argument("--companion", default="", help="companion root (default: DAILY_HOTSPOTS_CONFIG or the sibling clone)")
     ap.add_argument("--result-out", default="", help="PRIVATE result JSON for the completed run's replay core")
     ap.add_argument("--no-ledger", action="store_true")
     ap.add_argument("--catch-up", action="store_true",
@@ -1274,9 +1270,9 @@ def main() -> int:
                     help="run the weekly signal-yield pass instead of the candidate "
                          "pipeline (delegates to yield.py)")
     ap.add_argument("--apply", action="store_true",
-                    help="(with --yield) apply the reversible auto-prune to data/roster-state.json")
+                    help="(with --yield) apply the reversible auto-prune to data/roster/state.json")
     ap.add_argument("--write-review", action="store_true",
-                    help="(with --yield) write archive/roster-review.md")
+                    help="(with --yield) write data/roster/review.md")
     ap.add_argument("--roster", default="",
                     help="explicit combined roster file (with --sources / --yield); default = the companion roster")
     ap.add_argument("--user-info", default="",
@@ -1375,17 +1371,16 @@ def main() -> int:
                 result_path = prove(a.result_out)
                 if result_path.exists():
                     raise ValueError('result artifact destination already exists; inspect it before delivery')
-            directory = prove(ar.resolve_archive_dir(a.archive_dir or None) / 'delivery-claims')
-            directory.mkdir(parents=True, exist_ok=True)
+            claim_path = prove(store.path('run-delivery', a.companion or None, run=store.run_key(run_id)))
             data = json.dumps(candidates, ensure_ascii=False, sort_keys=True).encode('utf-8')
-            claim, record = claim_run(directory, run_id, uuid.uuid4().hex, data)
+            claim, record = claim_run(claim_path, run_id, uuid.uuid4().hex, data)
         except (OSError, RuntimeError, ValueError) as exc:
             print(json.dumps({'error': 'logical delivery run cannot be reserved',
                               'detail': str(exc), 'watermark_advanced': False,
                               'retry_requires_inspection': True}))
             return 1
     res = process(candidates, cfg, ledger, dry_run=a.dry_run,
-                  run_id=run_id, archive_dir=a.archive_dir or None,
+                  run_id=run_id, companion=a.companion or None,
                   persist_bandit=persist_bandit)
     if result_path is not None:
         try:

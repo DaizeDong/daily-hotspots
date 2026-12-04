@@ -4,6 +4,8 @@
     "DATA.md": {
       "why": "users recover interrupted runs, compact workspaces and review companion storage",
       "watch": [
+        "skills/daily-hotspots/scripts/store.py",
+        "layout.json",
         "skills/daily-hotspots/scripts/private_storage.py",
         "skills/daily-hotspots/scripts/runstore.py",
         "skills/daily-hotspots/scripts/finalize_handoff.py",
