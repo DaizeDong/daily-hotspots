@@ -82,7 +82,7 @@
         "en": "In a collection dry run on three generated records, the skill kept one synthetic USAspending award and rejected two records whose links used the wrong source domains.",
         "zh-CN": "用三条合成记录试跑采集流程，技能保留了一条模拟的 USAspending 合同记录，另外两条记录因链接域名与来源不符被过滤。"
       },
-      "evidence": "tools/make_fixtures.py"
+      "evidence": "skills/daily-hotspots/reference/examples/synthetic-collection-example.md"
     }
   ]
 }

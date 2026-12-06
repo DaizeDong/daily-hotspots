@@ -28,7 +28,7 @@ The briefing starts with unmet demand found in reviews, job posts and forums, th
 
 Project documentation checked on 2026-12-06.
 
-- In a collection dry run on three generated records, the skill kept one synthetic USAspending award and rejected two records whose links used the wrong source domains. (2026-12-06, [evidence](tools/make_fixtures.py))
+- In a collection dry run on three generated records, the skill kept one synthetic USAspending award and rejected two records whose links used the wrong source domains. (2026-12-06, [evidence](skills/daily-hotspots/reference/examples/synthetic-collection-example.md))
 <!-- /generated:comparison -->
 
 ## Install

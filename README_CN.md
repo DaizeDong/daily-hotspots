@@ -28,7 +28,7 @@
 
 资料核对日期为 2026-12-06，项目链接指向各自的说明。
 
-- 用三条合成记录试跑采集流程，技能保留了一条模拟的 USAspending 合同记录，另外两条记录因链接域名与来源不符被过滤。 (2026-12-06, [证据](tools/make_fixtures.py))
+- 用三条合成记录试跑采集流程，技能保留了一条模拟的 USAspending 合同记录，另外两条记录因链接域名与来源不符被过滤。 (2026-12-06, [证据](skills/daily-hotspots/reference/examples/synthetic-collection-example.md))
 <!-- /generated:comparison -->
 
 ## 安装

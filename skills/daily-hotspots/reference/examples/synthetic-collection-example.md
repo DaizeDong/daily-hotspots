@@ -21,6 +21,25 @@ When available, add the actual `sourcehealth.probe_all` result as `health`; this
     }
   },
   "new_sources": {
+    "usaspending": {
+      "limit": 10,
+      "results": [
+        {
+          "internal_id": 10101010,
+          "Award ID": "SYNTHETIC0001",
+          "Recipient Name": "AcmeCorp",
+          "Award Amount": 1234567.89,
+          "Description": "SYNTHETIC WORKFLOW VALIDATION SERVICES",
+          "Awarding Agency": "Example Federal Department",
+          "Start Date": "2026-01-05",
+          "generated_internal_id": "CONT_AWD_EXAMPLE0001_9700"
+        }
+      ],
+      "page_metadata": {
+        "page": 1,
+        "hasNext": false
+      }
+    },
     "federal-register": {
       "results": [
         {
@@ -68,7 +87,7 @@ When available, add the actual `sourcehealth.probe_all` result as `health`; this
 From the installed skill directory, run:
 
 ```bash
-python scripts/run.py --sources sources.json
+python scripts/run.py --sources sources.json --dry-run --no-ledger
 ```
 
-This fixture demonstrates input shape. It makes no claim about a measured collection result or current endpoint availability.
+The report shows which records passed the source URL checks.
