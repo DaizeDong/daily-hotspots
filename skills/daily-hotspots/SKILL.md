@@ -1,6 +1,6 @@
 ---
 name: daily-hotspots
-description: "每日前沿商业机会雷达：每天一条经多源印证的排序头条推到 Discord，全文进私有归档。Triggers: 每日热点, 前沿商业机会, daily opportunity, daily hotspots."
+description: "Ranks business opportunities from independent sources for a daily Discord briefing. Use for “send me a daily opportunity brief” or “每天把值得跟进的商业机会发到 Discord”。"
 allowed-tools: Read, Glob, Grep, Bash, Agent, Skill, WebSearch, WebFetch
 ---
 

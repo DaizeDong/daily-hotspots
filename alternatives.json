@@ -1,0 +1,88 @@
+{
+  "checked": "2026-12-06",
+  "criteria": [
+    {
+      "id": "focus",
+      "label": {
+        "en": "What It Looks For",
+        "zh-CN": "关注什么"
+      }
+    },
+    {
+      "id": "output",
+      "label": {
+        "en": "What You Receive",
+        "zh-CN": "你会收到什么"
+      }
+    }
+  ],
+  "projects": [
+    {
+      "name": "daily-hotspots",
+      "url": "skills/daily-hotspots/SKILL.md",
+      "self": true,
+      "values": {
+        "focus": {
+          "en": "Unmet demand and supply trends corroborated by independent sources",
+          "zh-CN": "有独立来源相互印证的用户需求和供给动向"
+        },
+        "output": {
+          "en": "One ranked Discord briefing per day, with source links and a full private digest",
+          "zh-CN": "每天一条 Discord 简报，按分数排序，附来源链接，全文存入私有仓库"
+        }
+      }
+    },
+    {
+      "name": "business-idea-finder",
+      "url": "https://github.com/allexp1/business-idea-finder-AI-skill#readme",
+      "values": {
+        "focus": {
+          "en": "Business ideas that fit a founder’s skills, contacts and assets, informed by user workarounds",
+          "zh-CN": "从用户自己想出的替代办法里找商机，再看哪些适合创业者的专长、人脉和资源"
+        },
+        "output": {
+          "en": "A dashboard of shortlisted and rejected ideas, with a quick way to test each shortlisted idea",
+          "zh-CN": "一页看完入选和淘汰的点子，每个入选点子都附一个能尽快验证它的办法"
+        }
+      }
+    },
+    {
+      "name": "tech-news-digest",
+      "url": "https://github.com/draco-agent/tech-news-digest#readme",
+      "values": {
+        "focus": {
+          "en": "Tech stories from RSS, GitHub, Reddit and other sources, grouped by topic",
+          "zh-CN": "从 RSS、GitHub、Reddit 等来源收集科技新闻，再按主题归类"
+        },
+        "output": {
+          "en": "A scheduled OpenClaw digest for Discord or email, with PDF output available",
+          "zh-CN": "OpenClaw 定时发送科技摘要，可发到 Discord 或邮箱，也可输出 PDF"
+        }
+      }
+    },
+    {
+      "name": "trend-digest",
+      "url": "https://github.com/everyinfra/trend-digest#readme",
+      "values": {
+        "focus": {
+          "en": "Trending repositories, product launches, Reddit posts and news",
+          "zh-CN": "热门仓库、新上线的产品、Reddit 帖子和新闻"
+        },
+        "output": {
+          "en": "A daily chat digest via GitHub Actions and a browsable archive on GitHub Pages",
+          "zh-CN": "GitHub Actions 每天把摘要发到聊天频道，往期内容可在 GitHub Pages 上浏览"
+        }
+      }
+    }
+  ],
+  "measured": [
+    {
+      "date": "2026-12-06",
+      "result": {
+        "en": "In a collection dry run on three generated records, the skill kept one synthetic USAspending award and rejected two records whose links used the wrong source domains.",
+        "zh-CN": "用三条合成记录试跑采集流程，技能保留了一条模拟的 USAspending 合同记录，另外两条记录因链接域名与来源不符被过滤。"
+      },
+      "evidence": "tools/make_fixtures.py"
+    }
+  ]
+}

@@ -15,6 +15,9 @@
     },
     "ROADMAP.md": {
       "why": "committed public work"
+    },
+    "alternatives.json": {
+      "why": "readers choose between opportunity scouting and daily news digests"
     }
   },
   "pending": {},

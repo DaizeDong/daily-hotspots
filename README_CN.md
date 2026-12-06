@@ -4,7 +4,7 @@
 [English](README.md) | **简体中文**
 <!-- /generated:languages -->
 
-面向产品开发者的每日商业机会雷达：采集来源证据，挑出有多方印证的机会并排好序，每天往 Discord 发一条头条消息，完整记录存进私有归档。
+这个 Claude Code 技能每天把商业机会简报发到 Discord，供做产品的人挑选值得跟进的线索。
 
 <!-- generated:badges -->
 [![Claude Code: Skill](https://img.shields.io/badge/Claude%20Code-Skill-D97757)](https://docs.claude.com/en/docs/claude-code/skills)
@@ -14,21 +14,34 @@
 [![Built with: skill-smith](https://img.shields.io/badge/Built%20with-skill--smith-blueviolet)](https://github.com/DaizeDong/skill-smith)
 <!-- /generated:badges -->
 
-## 这是什么
+简报先列用户需求，再列供给动向。需求线索来自用户评论、招聘帖和论坛。每条上榜线索都附有证据链接，至少能追溯到两个独立来源。技能会对照往期简报去重，把全文存进私有仓库。只有一个来源的社区线索可以单列，不参与排名。当天没有线索上榜，简报会写明。
 
-daily-hotspots 是一个 Claude Code skill，每天的节奏、关注清单、跨天去重、打分、推送和私有归档都归它管。模型只负责提出候选和各维度的分数；确定性的 Python 先把同一件事的不同信号合并，再数独立来源，然后打分、和前几天的结果去重，格式不对的卡片直接拦下。排名卡至少要有两个独立来源；只有一个来源的线索只出现在标明身份的社区脉搏里。没有合格机会的那天就照实说，不拿别的凑数。设计理由见 [PHILOSOPHY.md](PHILOSOPHY.md)，每一步的规则写在对应的 [reference](skills/daily-hotspots/reference/) 文件里。
+## 同类项目
 
-每天的消息分两列排名：🎯 需求机会在前，从抱怨、差评、招聘帖和小众论坛里挖出还没被满足的需求，每条都带痛点原话和证据链接；📈 供给热点在后。
+<!-- generated:comparison -->
+| 项目 | 关注什么 | 你会收到什么 |
+|---|---|---|
+| **[daily-hotspots](skills/daily-hotspots/SKILL.md)** | 有独立来源相互印证的用户需求和供给动向 | 每天一条 Discord 简报，按分数排序，附来源链接，全文存入私有仓库 |
+| [business-idea-finder](https://github.com/allexp1/business-idea-finder-AI-skill#readme) | 从用户自己想出的替代办法里找商机，再看哪些适合创业者的专长、人脉和资源 | 一页看完入选和淘汰的点子，每个入选点子都附一个能尽快验证它的办法 |
+| [tech-news-digest](https://github.com/draco-agent/tech-news-digest#readme) | 从 RSS、GitHub、Reddit 等来源收集科技新闻，再按主题归类 | OpenClaw 定时发送科技摘要，可发到 Discord 或邮箱，也可输出 PDF |
+| [trend-digest](https://github.com/everyinfra/trend-digest#readme) | 热门仓库、新上线的产品、Reddit 帖子和新闻 | GitHub Actions 每天把摘要发到聊天频道，往期内容可在 GitHub Pages 上浏览 |
 
-它不做单一主题的调研（那种需求直接用 `market-intel`），不是交易信号，也不保证哪个机会一定成立。对选中卡片的深挖交给 `market-intel` 或 `small-cap-deepdive`。
+资料核对日期为 2026-12-06，项目链接指向各自的说明。
 
-在 Claude Code 里说“跑一下 daily-hotspots”“今天有什么前沿商业机会”或“daily opportunity”即可。
+- 用三条合成记录试跑采集流程，技能保留了一条模拟的 USAspending 合同记录，另外两条记录因链接域名与来源不符被过滤。 (2026-12-06, [证据](tools/make_fixtures.py))
+<!-- /generated:comparison -->
 
 ## 安装
 
+在 Claude Code 会话里运行下面的插件安装命令，需要 2.1.275 或更高版本。要生成简报，还需配好下文列出的私有仓库和依赖。
+
 <!-- generated:install -->
 ```text
-/plugin install github:DaizeDong/daily-hotspots
+/plugin install daily-hotspots --marketplace DaizeDong/daily-hotspots
+```
+
+```bash
+npx skills add DaizeDong/daily-hotspots
 ```
 <!-- /generated:install -->
 

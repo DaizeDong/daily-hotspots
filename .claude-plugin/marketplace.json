@@ -1,0 +1,24 @@
+{
+  "name": "daily-hotspots",
+  "owner": {
+    "name": "DaizeDong"
+  },
+  "metadata": {
+    "description": "Ranks business opportunities from independent sources for a daily Discord briefing. Use for “send me a daily opportunity brief” or “每天把值得跟进的商业机会发到 Discord”。"
+  },
+  "plugins": [
+    {
+      "name": "daily-hotspots",
+      "source": "./",
+      "description": "Ranks business opportunities from independent sources for a daily Discord briefing. Use for “send me a daily opportunity brief” or “每天把值得跟进的商业机会发到 Discord”。",
+      "tags": [
+        "opportunity-discovery",
+        "daily-digest",
+        "market-research",
+        "discord",
+        "trends",
+        "automation"
+      ]
+    }
+  ]
+}
