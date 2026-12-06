@@ -1,5 +1,10 @@
 # Changelog
 
+## [3.1.0] - 2026-12-06
+
+- Install daily-hotspots from its own Claude Code marketplace. The skill and plugin listings now describe the daily Discord briefing in English and Chinese.
+- Compare the briefing with three alternatives in either README. Each row links to the project's documentation, and the collection example reports results on synthetic inputs.
+
 ## [3.0.2] - 2026-12-04
 
 ### Fixed
