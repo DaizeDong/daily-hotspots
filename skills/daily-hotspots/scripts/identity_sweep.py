@@ -5,10 +5,10 @@ The yield engine's ``flag_drift_and_dead(roster, user_infos)`` INGESTS a
 ``{handle: get_user_info_dict}`` sweep to flag renamed / dead rostered handles. Everything
 downstream of that sweep was built and tested; the one missing wire was a PRODUCER of the sweep.
 
-This is it, a pure REST caller (NO MCP, NO LLM, deterministic) over twitterapi.io:
+This is it, a pure REST caller (NO MCP, NO LLM, deterministic) for X profiles:
 
-    GET https://api.twitterapi.io/twitter/user/info?userName=<handle>
-    header  X-API-Key: <TWITTERAPI_IO_TOKEN>
+    GET https://<host>/twitter/user/info?userName=<handle>
+    header  X-API-Key: <key for that host>
     -> {"status":"success","data":{userName, statusesCount, followers, ...}}
 
 It sweeps every ENABLED rostered handle, writes ``{handle: <data>|null}`` (null = 404 / gone),
@@ -16,9 +16,8 @@ and (with --feed-yield) hands it to ``run.py --yield --user-info <sweep> --write
 flags land in the roster review (data/roster/review.md) (report-only; never auto-removes, a rename is a human
 edit, §9).
 
-The token comes only from the TWITTERAPI_IO_TOKEN environment variable, which the scheduled task
-injects from the credential vault (`credvault exec --map <companion>/config/task-secrets.json`).
-It is NEVER printed.
+Set BLIPBIRD_API_KEY in the sweep's environment to opt in to paid profile reads.
+Otherwise TWITTERAPI_IO_TOKEN selects the original, discontinued endpoint.
 
 Usage:
     python identity_sweep.py [--roster PATH] [--out PATH]
@@ -35,6 +34,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -42,40 +42,49 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import roster as R  # noqa: E402
 import private_storage
 
-REST_URL = "https://api.twitterapi.io/twitter/user/info"
-TOKEN_VAR = "TWITTERAPI_IO_TOKEN"
+
+@dataclass(frozen=True)
+class Reader:
+    host: str
+    token: str = field(repr=False)
 
 
-def load_token() -> str:
-    """The twitterapi.io token from ``$TWITTERAPI_IO_TOKEN`` (NEVER logged). Nothing else is read:
-    the caller injects it, e.g. ``credvault exec --map <companion>/config/task-secrets.json -- ...``."""
-    tok = os.environ.get(TOKEN_VAR, "").strip()
-    if tok:
-        return tok
-    raise SystemExit(
-        f"no twitterapi.io token: ${TOKEN_VAR} is unset. Run through "
-        f"`credvault exec --map <companion>/config/task-secrets.json -- ...` (the scheduled task does)."
-    )
+def load_reader() -> Reader:
+    key = os.environ.get("BLIPBIRD_API_KEY", "").strip()
+    if key:
+        return Reader("api.blipbird.com", key)
+    legacy = os.environ.get("TWITTERAPI_IO_TOKEN", "").strip()
+    if legacy:
+        return Reader("api.twitterapi.io", legacy)
+    raise SystemExit("No profile key. Inject BLIPBIRD_API_KEY through the sweep launcher.")
 
 
-def fetch_one(handle: str, token: str, timeout: float, retries: int = 3) -> dict | None:
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+def fetch_one(handle: str, reader: Reader, timeout: float, retries: int = 3) -> dict | None:
     """Return the user ``data`` dict, or None only on explicit account-not-found/suspended evidence.
 
     Distinguishes 'account gone' (-> None, a real signal) from 'transient network error'
     (-> retry, then raise so the sweep FAILS LOUDLY rather than silently marking a live
     account dead). Never returns {} for a healthy account.
     """
-    url = f"{REST_URL}?userName={urllib.parse.quote(handle)}"
+    url = f"https://{reader.host}/twitter/user/info?userName={urllib.parse.quote(handle, safe='')}"
+    opener = urllib.request.build_opener(NoRedirect)
     last_exc: Exception | None = None
     for attempt in range(retries):
-        req = urllib.request.Request(url, headers={"X-API-Key": token})
+        req = urllib.request.Request(url, headers={"X-API-Key": reader.token})
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as r:
+            with opener.open(req, timeout=timeout) as r:
                 body = json.loads(r.read().decode("utf-8", "replace"))
             if not isinstance(body, dict):
                 raise ValueError('provider response must be an object')
             if body.get('status') == 'success' and isinstance(body.get('data'), dict) and body['data']:
                 return body['data']
+            if body.get('status') == 'error' and body.get('msg') == 'user not found':
+                return None
             code = str(body.get('code', body.get('error_code', ''))).strip().lower()
             if code in ('404', 'user_not_found', 'account_not_found', 'user_suspended', 'account_suspended'):
                 return None
@@ -84,12 +93,14 @@ def fetch_one(handle: str, token: str, timeout: float, retries: int = 3) -> dict
             # 404 = gone (real signal); 429/5xx = transient (retry)
             if e.code == 404:
                 return None
+            if e.code == 410:
+                raise RuntimeError(f"{reader.host} discontinued the service (HTTP 410)") from e
             last_exc = e
         except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
             last_exc = e
         if attempt + 1 < retries:
             time.sleep(1.5 * (attempt + 1))
-    raise RuntimeError(f"twitterapi.io failed for @{handle} after {retries} tries: {last_exc!r}")
+    raise RuntimeError(f"{reader.host} failed for @{handle} after {retries} tries: {last_exc!r}")
 
 
 def _state_of(data: dict | None) -> str:
@@ -98,7 +109,7 @@ def _state_of(data: dict | None) -> str:
     )
 
 
-def sweep(roster: dict, token: str, delay: float, timeout: float, max_workers: int = 8) -> dict:
+def sweep(roster: dict, reader: Reader, delay: float, timeout: float, max_workers: int = 8) -> dict:
     """Query every enabled handle's identity, keyed by handle.
 
     Each handle's fetch_one is INDEPENDENT and fail-loud: on a transient-exhausted error it
@@ -121,7 +132,7 @@ def sweep(roster: dict, token: str, delay: float, timeout: float, max_workers: i
 
     if workers <= 1:
         for i, h in enumerate(handles, 1):
-            infos[h] = fetch_one(h, token, timeout)
+            infos[h] = fetch_one(h, reader, timeout)
             print(f"  [{i}/{total}] @{h}: {_state_of(infos[h])}", flush=True)
             if i < total:
                 time.sleep(delay)
@@ -130,7 +141,7 @@ def sweep(roster: dict, token: str, delay: float, timeout: float, max_workers: i
     import concurrent.futures as _cf
     done = 0
     with _cf.ThreadPoolExecutor(max_workers=workers) as ex:
-        fut_to_h = {ex.submit(fetch_one, h, token, timeout): h for h in handles}
+        fut_to_h = {ex.submit(fetch_one, h, reader, timeout): h for h in handles}
         for fut in _cf.as_completed(fut_to_h):
             h = fut_to_h[fut]
             data = fut.result()  # fail-loud: a transient-exhausted RuntimeError propagates here
@@ -175,9 +186,9 @@ def main(argv: list | None = None) -> int:
     out.parent.mkdir(parents=True, exist_ok=True)
 
     roster = R.load_roster(a.roster)
-    token = load_token()
+    reader = load_reader()
     print(f"[identity-sweep] {datetime.now(timezone.utc).isoformat()}, sweeping enabled handles")
-    infos = sweep(roster, token, a.delay, a.timeout, max_workers=a.workers)
+    infos = sweep(roster, reader, a.delay, a.timeout, max_workers=a.workers)
 
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(infos, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

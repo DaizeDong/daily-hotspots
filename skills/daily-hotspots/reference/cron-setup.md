@@ -80,9 +80,10 @@ without it the engine is **inert** (yield stays `unknown`, auto-prune never fire
 
 Handle drift (`cygaar_dev`→`0xCygaar`) and dead accounts (`statusesCount:0`, 404/suspended) need a
 `get_user_info` lookup over the roster. The producer is **`scripts/identity_sweep.py`**, a pure REST
-caller over twitterapi.io (`GET /twitter/user/info`, `X-API-Key` from `TWITTERAPI_IO_TOKEN`, which
-the task injects with `credvault exec --map <companion>/config/task-secrets.json`),
-**no MCP, no LLM, deterministic**. It was the one missing wire: `flag_drift_and_dead` + the
+caller using `GET /twitter/user/info`. TwitterAPI.io has shut down. To resume the sweep, inject
+`BLIPBIRD_API_KEY` through the companion vault mapping for this task ($0.18 per 1,000 profiles
+returned). This takes precedence over `TWITTERAPI_IO_TOKEN`, which only goes to the retired
+host. Do not put either value in the roster. The sweep is deterministic and uses no MCP or LLM. It was the one missing wire: `flag_drift_and_dead` + the
 `run.py --yield --user-info` ingest were already built + tested; nothing GENERATED the sweep.
 
 - **What it does**: sweeps every ENABLED handle → writes `data/roster/identity/YYYY-MM.json`

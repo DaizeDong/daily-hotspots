@@ -144,7 +144,7 @@ Every guardrail below is enforced in code, not just documented.
   returns `drift` / `dead` flags into the review queue's flagged-accounts section. It flags, never
   auto-removes: a rename is a human edit, and a temporarily quiet account is not a dead one. A handle
   absent from the sweep is unobserved, never fabricated into a flag. The sweep is produced by
-  `scripts/identity_sweep.py` (pure REST over twitterapi.io, no MCP, no LLM).
+  `scripts/identity_sweep.py` (REST profile lookup, no MCP, no LLM).
 
 ## The per-run pull cap rotates, and names what it dropped
 
