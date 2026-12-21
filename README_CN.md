@@ -86,3 +86,11 @@ npx skills add DaizeDong/daily-hotspots
 MIT 许可，见 [LICENSE](LICENSE)。
 
 通过 `sources.x.provider` 选择官方 X API 或 Apify。启动器从凭据库注入所选服务的令牌。
+
+<!-- generated:badges -->
+[![Claude Code: Skill](https://img.shields.io/badge/Claude%20Code-Skill-D97757)](https://docs.claude.com/en/docs/claude-code/skills)
+[![Version: v3.2.0](https://img.shields.io/badge/Version-v3.2.0-blue)](CHANGELOG.md)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green)](LICENSE)
+[![Config Schema: v3](https://img.shields.io/badge/Config%20Schema-v3-informational)](CONFIG.md)
+[![Built with: skill-smith](https://img.shields.io/badge/Built%20with-skill--smith-blueviolet)](https://github.com/DaizeDong/skill-smith)
+<!-- /generated:badges -->

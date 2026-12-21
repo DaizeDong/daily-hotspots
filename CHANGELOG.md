@@ -1,5 +1,9 @@
 # Changelog
 
+## [3.2.0] - 2026-12-21
+
+- Read X timelines, keyword searches and roster identities through the configured provider. Schema 3 preserves X lane settings.
+
 ## [3.1.0] - 2026-12-06
 
 - Install daily-hotspots from its own Claude Code marketplace. The skill and plugin listings now describe the daily Discord briefing in English and Chinese.

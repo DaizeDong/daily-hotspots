@@ -1,6 +1,6 @@
 {
   "name": "daily-hotspots",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "description": "Ranks business opportunities from independent sources for a daily Discord briefing. Use for “send me a daily opportunity brief” or “每天把值得跟进的商业机会发到 Discord”。",
   "author": {
     "name": "DaizeDong"
