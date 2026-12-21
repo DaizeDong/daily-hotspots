@@ -66,8 +66,8 @@ import source_rotation as rotation
 # Source collection: the roster loop + community
 # lanes that feed the pipeline ALONGSIDE the existing broad keyword search.
 #
-# run.py stays the deterministic core: the LIVE MCP fan-out (twitterapi
-# get_user_last_tweets, brightdata/webfetch) runs in the SKILL orchestration
+# run.py stays the deterministic core: the LIVE MCP fan-out (X provider
+# timeline, brightdata/webfetch) runs in the SKILL orchestration
 # layer, which hands the RAW responses here. These functions do the
 # deterministic remainder, filter, tag every evidence item with its origin
 # (origin_handle for an X account, origin_source for a community lane, §6), and
@@ -75,7 +75,7 @@ import source_rotation as rotation
 # yield DENOMINATOR, §5.1/§8). PURE (clock only via the `now` seam, no network);
 # the single I/O edge is append_pulls().
 #
-# The broad keyword search (twitterapi search_tweets, collect.md) is UNCHANGED
+# The broad keyword search (x_read.py search, collect.md) is UNCHANGED
 # and additive: its candidate clusters still arrive via process()'s stdin/--in
 # input. The roster is a COMPLEMENT for open discovery, never a replacement.
 # ============================================================================
@@ -276,10 +276,10 @@ def build_collection_record(out: dict, cfg: dict | None = None, now=None,
 
     ``sources_available`` = the lanes the CONFIG says should run (enabled entries under
     ``sources``). ``sources_invoked`` = the lanes that actually delivered a payload this run, derived
-    from the pull records themselves (the roster counts as the single ``twitterapi`` lane, each
+    from the pull records themselves (the roster counts as the single ``X provider`` lane, each
     community source as its own). ``sources_failed`` = one entry per unit that failed, a community
     lane by its source name and a roster handle by its ``x.com/<handle>`` origin label, so a
-    half-failed roster is not rounded down to "twitterapi worked"."""
+    half-failed roster is not rounded down to "X provider worked"."""
     cfg = cfg if cfg is not None else load_config()
     now = now or now_utc()
     run_id = run_id or out.get("run_id") or f"daily-{now.date().isoformat()}"
@@ -288,7 +288,7 @@ def build_collection_record(out: dict, cfg: dict | None = None, now=None,
 
     lanes: set = set()
     for rec in observed + failed:
-        lanes.add("twitterapi" if rec.get("handle") else str(rec.get("source") or "?"))
+        lanes.add("x" if rec.get("handle") else str(rec.get("source") or "?"))
     declared = [n for n, sc in ((cfg.get("sources") or {}).items())
                 if (sc or {}).get("enabled", True)]
     sources_failed = []
@@ -1137,7 +1137,7 @@ def _run_sources(a) -> int:
     """`--sources <file>`: the DENOMINATOR-writer entry point, the piece that keeps
     the self-evolve yield engine from being inert.
 
-    The SKILL's live MCP fan-out (twitterapi get_user_last_tweets over the roster + the community
+    The SKILL's live MCP fan-out (X provider timeline over the roster + the community
     lanes) hands its RAW responses here as a JSON payload; run.py does the deterministic remainder ,
     origin-tag every signal (collect_sources) AND append one pulls-log line per pulled handle/source
     (append_pulls, the yield DENOMINATOR). Without this call on the daily path the pulls-log is never

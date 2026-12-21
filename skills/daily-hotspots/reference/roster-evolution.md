@@ -144,11 +144,11 @@ Every guardrail below is enforced in code, not just documented.
   returns `drift` / `dead` flags into the review queue's flagged-accounts section. It flags, never
   auto-removes: a rename is a human edit, and a temporarily quiet account is not a dead one. A handle
   absent from the sweep is unobserved, never fabricated into a flag. The sweep is produced by
-  `scripts/identity_sweep.py` (pure REST over twitterapi.io, no MCP, no LLM).
+  `scripts/identity_sweep.py` (pure REST over the configured X provider, no MCP, no LLM).
 
 ## The per-run pull cap rotates, and names what it dropped
 
-`roster.plan_pulls` honors `sources.twitterapi.max_handles_per_run`. It used to keep the first N in
+`roster.plan_pulls` honors `sources.x.max_handles_per_run`. It used to keep the first N in
 roster order and return, with no log and no rotation, so the tail of a longer roster was NEVER
 pulled again: it accrued no pulls-log lines, and the yield engine then read a permanently unobserved
 handle as a prune candidate.

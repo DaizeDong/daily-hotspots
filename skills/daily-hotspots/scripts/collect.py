@@ -86,7 +86,7 @@ def _topic_filter_match(text: str, topic_filter) -> bool:
     """Deterministic stand-in for a twitter topic_filter query: keep a tweet when ANY non-operator
     term in the filter appears AS A WHOLE TERM (case-insensitive, token-boundary, NOT a bare
     substring) in the tweet text. A falsy filter, or one with no terms left after operators are
-    removed, keeps everything. This approximates the boolean query twitterapi would run, enough to
+    removed, keeps everything. This approximates the boolean query X provider would run, enough to
     honor e.g. levelsio's ``(AI OR coding OR startup OR ship)`` in-core, deterministically.
 
     Whole-term matching is the whole point of the filter. A naive substring test let a short term
@@ -334,7 +334,7 @@ _ROSTER_ERROR_FIELDS = ("error", "errors", "err")
 
 
 def roster_payload_status(raw) -> tuple[list, str | None]:
-    """Split ONE handle's raw ``get_user_last_tweets`` payload into ``(tweets, error)``.
+    """Split ONE handle's raw ``timeline`` payload into ``(tweets, error)``.
 
     ``error is None`` means the call really was OBSERVED, and an empty ``tweets`` list then means a
     genuine zero-yield pull (that IS deadweight evidence and keeps its denominator line). Every other
@@ -366,13 +366,13 @@ def roster_payload_status(raw) -> tuple[list, str | None]:
 def collect_roster(roster, responses: dict, cfg: dict | None = None, last_run=None,
                    run_id: str | None = None, now=None, tier: int = 1,
                    include_quoted: bool = True, plan: list | None = None) -> dict:
-    """Roster loop (§6): turn RAW twitterapi ``get_user_last_tweets`` responses into origin-tagged
+    """Roster loop (§6): turn RAW X provider ``timeline`` responses into origin-tagged
     evidence signals + one pulls-log line per pulled handle.
 
     Args:
       roster, the working roster from roster.load_roster; plan_pulls picks the
                    enabled tier-1 handles and injects min_faves + topic_filter.
-      responses, ``{handle: raw get_user_last_tweets JSON}`` the SKILL's MCP fan-out returned. A
+      responses, ``{handle: raw timeline JSON}`` the SKILL's MCP fan-out returned. A
                    handle present with a well-formed but EMPTY payload (``{"tweets": []}``) still
                    counts as a pull (one line, pulled=0) so a barren handle stays observable to
                    auto-prune (§8 deadweight). A handle present with a FAILED payload (null,
@@ -425,7 +425,7 @@ def collect_roster(roster, responses: dict, cfg: dict | None = None, last_run=No
             if not _topic_filter_match(tw.get("text", ""), tf):
                 continue  # honor the entry's topic_filter
             signals.append({
-                "source": "twitterapi",
+                "source": "x",
                 "origin": _handle_origin(h),
                 "origin_handle": h,          # §6 attribution: the yield numerator's tag
                 "track": task.get("track"),  # identity carries the track (no keyword classify)
@@ -446,7 +446,7 @@ def collect_roster(roster, responses: dict, cfg: dict | None = None, last_run=No
                         and rt.find_entry(roster, qh) is None:
                     qc = _parse_created_at(q.get("createdAt"))
                     signals.append({
-                        "source": "twitterapi",
+                        "source": "x",
                         "origin": _handle_origin(qh),
                         "origin_handle": qh,   # a NON-roster handle -> a propose-add candidate (§8)
                         "via_handle": h,       # amplified BY this roster member

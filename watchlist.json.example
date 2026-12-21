@@ -297,7 +297,8 @@
       "dedup_by": "author+title",
       "health": null
     },
-    "twitterapi": {
+    "x": {
+      "provider": "official",
       "enabled": false,
       "weight": 1.0,
       "min_faves_rostered": 0,

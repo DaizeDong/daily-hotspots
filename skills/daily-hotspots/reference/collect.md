@@ -24,8 +24,8 @@ are rejected before row extraction.
 |---|---|---|
 | dev-frontier gap | mcp-hn `get_stories(top/best)` + `search_stories(Show HN, by_date=true)` | top/best = heating now; **show_hn/ask_hn "top" is an all-time chart trap** (returns ancient posts), new ideas MUST go through search_by_date. |
 | new launches | product-hunt `get_posts(RANKING)` | structured votesCount/topics/tagline; quota ample. Shares the market-intel PH token. |
-| X signal (broad) | twitterapi `search_tweets` | **`get_trends` is broken (returns empty), disabled.** Template: `('AI agent' OR 'vibe coding') min_faves:500 -filter:replies lang:en`. Weight by viewCount + like/view ratio + author followers to strip engagement-bait (blue check ≠ quality). **KEEP this broad search for open discovery**, it is complemented (not replaced) by the roster loop below. |
-| X signal (roster) | twitterapi `get_user_last_tweets` loop | Pre-viral KOL pull over the roster's enabled tier-1 handles; rostered handles use a LOW `min_faves_rostered` floor to catch posts a `min_faves:500` search never sees. Full recipe + attribution under §6 below. |
+| X signal (broad) | `python scripts/x_read.py search QUERY --start UTC --end UTC --min-likes 500 --exclude-replies` | A provider error stops collection with a nonzero exit. Use double quotes around phrases in Boolean queries. Pass UTC bounds and use views, likes and follower counts when available. Read the tweets envelope. |
+| X signal (roster) | `python scripts/x_read.py timeline HANDLE --exclude-replies` | Use the roster plan and the existing per-handle floor. |
 | research lead (6-18mo) | arxiv `search_papers(cs.AI/LG/CL, sort=date)` | abstracts same-day; 3 req/s. First call intermittently errors → **retry once**. Filter to agent/LLM keywords (~50% of date-sorted hits are off-mandate). |
 | cross-verify + funding/M&A discovery | gdelt | **OR queries MUST be parenthesized**; `coverage_timeline` is ~110k chars and will blow context → **run in a subagent / jq-slice**, return only totalCount + peak date + top articles. Strong for funding/valuation signal; **dedup by story** (Indian aggregators reprint the same item 3×) + **weight primary sources** (TechCrunch/FT) over reprints. Rate limit 1 req/5s. |
 | consumer/culture | google-news-trends | **⚠ MCP DOES NOT CONNECT (2026-08-27)**, so this lane is DOWN and must report as down, not as quiet. When it is back: trending_terms skew sports/celebrity/politics, **low B2B SNR**; consumer-side probe or targeted corroboration only. |
@@ -209,7 +209,7 @@ call means `pulls-*.jsonl` is never written, every handle's yield stays `unknown
 auto-prune can never fire:
 
 ```bash
-# sources.json = {"roster_responses": {"synth_ai_01": <raw get_user_last_tweets>, ...},
+# sources.json = {"roster_responses": {"synth_ai_01": <X tweets envelope>, ...},
 #                 "community": {"v2ex": <parse_v2ex(raw_v2ex).as_payload()>, "linux.do": <parse_rss(raw_rss).as_payload()>},
 #                 "new_sources": {"the-muse": <RAW vendor response>, ...},   # <- the six demand lanes, §6D
 #                 "health": <sourcehealth.probe_all result>,
@@ -241,15 +241,12 @@ distinguish a replay from separate observations of the same URL. Their retained 
 lower bounds, and both `signals_collected` and `signals_unaccounted` remain in `unmeasured` through
 later retries and coverage reports. Disjoint complete key lists retain their supported counts.
 
-### 1. X roster, pre-viral KOL pull (`sources.twitterapi.roster_ref`)
+### 1. X roster, pre-viral KOL pull (`sources.x`)
 
-- **Route shard**: market-intel `reference/domains/x-twitter.md` → the twitterapi.io ② resale row (the
-  connected `twitterapi-mcp`; a freshly (re)added MCP needs a session reconnect before use, per that
-  shard). Do not restate the X-access matrix here.
-- **Recipe**: load the working roster (`python scripts/roster.py plan` prints the plan), then loop
-  `twitterapi get_user_last_tweets(userName=H, includeReplies=false)` over the **enabled tier-1**
+- **Recipe**: resolve the task credential map with `store.path("task-secrets")`. Prefix each X command with `credvault-cli exec --map <resolved-map> --`. Save its tweets envelope in `roster_responses[handle]`; an empty list is valid only after a successful read. Run
+  `python scripts/x_read.py timeline HANDLE --exclude-replies` over the **enabled tier-1**
   handles the planner returns. `scripts/roster.py:plan_pulls` is that planner, it already honors each
-  entry's `topic_filter` and injects `min_faves` from `sources.twitterapi.min_faves_rostered`. Filter
+  entry's `topic_filter` and injects `min_faves` from `sources.x.min_faves_rostered`. Filter
   `createdAt >= last_run`. Rostered handles pull with the **LOW** `min_faves_rostered` floor (fixture:
   25) to catch **pre-viral** posts a `min_faves:500` keyword search would never surface. **KEEP** the
   broad keyword-search row above for open discovery, the roster is additive.

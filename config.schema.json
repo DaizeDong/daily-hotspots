@@ -17,7 +17,7 @@
     }
   },
   "x-config": {
-    "schema_version": 2,
+    "schema_version": 3,
     "skill": "daily-hotspots",
     "discovery": {
       "env": "DAILY_HOTSPOTS_CONFIG",
@@ -38,12 +38,6 @@
           "node:pseudonym-salt"
         ],
         "description": "HMAC salt behind author pseudonyms; changing it breaks pseudonym continuity"
-      },
-      "twitterapi_token": {
-        "sources": [
-          "env:TWITTERAPI_IO_TOKEN"
-        ],
-        "description": "twitterapi.io key of the monthly identity sweep, injected by its launcher"
       },
       "firecrawl_api_key": {
         "sources": [
@@ -1354,11 +1348,12 @@
                 }
               }
             },
-            "twitterapi": {
+            "x": {
               "type": "object",
               "additionalProperties": false,
               "description": "X lane: the roster's account pulls plus open keyword search.",
               "properties": {
+                "provider": {"type": "string", "enum": ["apify", "official"], "default": "official", "x-scope": "shared", "description": "X read provider. Inject APIFY_TOKEN or X_BEARER_TOKEN for the selected provider."},
                 "enabled": {
                   "type": "boolean",
                   "default": false,
@@ -1774,7 +1769,7 @@
             "gdelt",
             "hackernews",
             "reddit",
-            "twitterapi",
+            "x",
             "linux.do",
             "v2ex",
             "cn-feeds",

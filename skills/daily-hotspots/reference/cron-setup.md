@@ -80,7 +80,7 @@ without it the engine is **inert** (yield stays `unknown`, auto-prune never fire
 
 Handle drift (`cygaar_dev`→`0xCygaar`) and dead accounts (`statusesCount:0`, 404/suspended) need a
 `get_user_info` lookup over the roster. The producer is **`scripts/identity_sweep.py`**, a pure REST
-caller over twitterapi.io (`GET /twitter/user/info`, `X-API-Key` from `TWITTERAPI_IO_TOKEN`, which
+caller over the configured X provider (`user lookup`, `authorization` from `the selected provider token`, which
 the task injects with `credvault exec --map <companion>/config/task-secrets.json`),
 **no MCP, no LLM, deterministic**. It was the one missing wire: `flag_drift_and_dead` + the
 `run.py --yield --user-info` ingest were already built + tested; nothing GENERATED the sweep.

@@ -95,3 +95,5 @@ Built with [skill-smith](https://github.com/DaizeDong/skill-smith) (MIT); daily-
 ## License
 
 MIT, see [LICENSE](LICENSE).
+
+`sources.x.provider` selects Apify or the official X API for public X reads. The launcher supplies the provider credential.

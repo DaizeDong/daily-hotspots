@@ -216,8 +216,8 @@ _SOURCE_ALIASES = {
     "news.ycombinator.com": "hackernews", "hn": "hackernews",
     "producthunt.com": "product-hunt", "producthunt": "product-hunt",
     "arxiv.org": "arxiv",
-    "x.com": "twitterapi", "twitter.com": "twitterapi", "x": "twitterapi",
-    "twitter": "twitterapi", "x-roster": "twitterapi", "x-broad": "twitterapi",
+    "twitterapi": "x", "x.com": "x", "twitter.com": "x", "x": "x",
+    "twitter": "x", "x-roster": "x", "x-broad": "x",
     "reddit.com": "reddit", "www.reddit.com": "reddit",
     "github.com": "github", "official-github": "github",
     "v2ex.com": "v2ex", "geekpark.net": "geekpark", "qbitai.com": "qbitai",
@@ -265,7 +265,7 @@ def evidence_origins(evidence) -> set:
         # and `source` lifts card visibility to 67.5% and matches 62 handles plus all five community
         # lanes. The explicit keys stay authoritative; this only fills in where they are absent.
         #
-        # The remaining unmatched names (twitterapi, hackernews, gdelt, arxiv, producthunt) have no
+        # The remaining unmatched names (X provider, hackernews, gdelt, arxiv, producthunt) have no
         # pulls-log line at all, so their yield is correctly UNKNOWN rather than zero. That is the
         # no-fabrication rule doing its job, not a gap.
         o = ev.get("origin")

@@ -283,6 +283,7 @@
         "secrets/.gitkeep",
         "LICENSE"
       ]
-    }
+    },
+    {"from": 2, "to": 3, "kind": "transform", "summary": "Move X lane settings to sources.x and select the read provider.", "module": "0003_x_source.py"}
   ]
 }

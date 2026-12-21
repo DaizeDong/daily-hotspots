@@ -206,12 +206,13 @@ After installing a release whose schema version is higher than the companion's s
 | `/sources/reddit/drop_removed` | boolean | `true` | shared |  | Drop removed or deleted posts. |
 | `/sources/reddit/dedup_by` | string | `"author+title"` | shared |  | Key that collapses reposts. |
 | `/sources/reddit/health` | object or null | `null` | shared |  | Health probe spec that replaces the built-in control joined by lane name; null uses the built-in control. |
-| `/sources/twitterapi` | group | always active | | | X lane: the roster's account pulls plus open keyword search. |
-| `/sources/twitterapi/enabled` | boolean | `false` | shared |  | Collect this lane on every run. |
-| `/sources/twitterapi/weight` | number | `1.0` | shared |  | Lane weight folded into a signal's score. |
-| `/sources/twitterapi/min_faves_rostered` | integer | `0` | shared |  | Faves floor of a rostered pull; capped at the keyword floor 500 and at yield.pre_viral_faves_threshold when that is lower. |
-| `/sources/twitterapi/max_handles_per_run` | integer or null | `null` | shared |  | Most rostered handles pulled per run, in rotation; null pulls every enabled tier-1 handle. |
-| `/sources/twitterapi/health` | object or null | `null` | shared |  | Health probe spec that replaces the built-in control joined by lane name; null uses the built-in control. |
+| `/sources/x` | group | always active | | | X lane: the roster's account pulls plus open keyword search. |
+| `/sources/x/provider` | string: `"apify"`, `"official"` | `"official"` | shared |  | X read provider. Inject APIFY_TOKEN or X_BEARER_TOKEN for the selected provider. |
+| `/sources/x/enabled` | boolean | `false` | shared |  | Collect this lane on every run. |
+| `/sources/x/weight` | number | `1.0` | shared |  | Lane weight folded into a signal's score. |
+| `/sources/x/min_faves_rostered` | integer | `0` | shared |  | Faves floor of a rostered pull; capped at the keyword floor 500 and at yield.pre_viral_faves_threshold when that is lower. |
+| `/sources/x/max_handles_per_run` | integer or null | `null` | shared |  | Most rostered handles pulled per run, in rotation; null pulls every enabled tier-1 handle. |
+| `/sources/x/health` | object or null | `null` | shared |  | Health probe spec that replaces the built-in control joined by lane name; null uses the built-in control. |
 | `/sources/linux.do` | group | always active | | | linux.do community lane. |
 | `/sources/linux.do/enabled` | boolean | `false` | shared |  | Collect this lane on every run. |
 | `/sources/linux.do/weight` | number | `1.0` | shared |  | Lane weight folded into a signal's score. |
@@ -331,7 +332,6 @@ Resolved only inside a run, first present source first; never printed.
 | Secret | Sources in Order | Description |
 |---|---|---|
 | `pseudonym_salt` | `env:DAILY_HOTSPOTS_PSEUDONYM_SALT`, `node:pseudonym-salt` | HMAC salt behind author pseudonyms; changing it breaks pseudonym continuity |
-| `twitterapi_token` | `env:TWITTERAPI_IO_TOKEN` | twitterapi.io key of the monthly identity sweep, injected by its launcher |
 | `firecrawl_api_key` | `env:FIRECRAWL_API_KEY` | Firecrawl key the collector uses for the trustpilot lane |
 <!-- /generated:config-secrets -->
 
@@ -363,4 +363,5 @@ Resolved only inside a run, first present source first; never printed.
 <!-- generated:config-versions -->
 - Schema 1 (transform): Adopt config.schema.json: watchlist.json and the roster entries move to config/ as overrides of the schema defaults, the rotation cursor and receipts move to data/roster-state.json, the archive moves under data/, and registry.json is kept as data/legacy/registry.json.
 - Schema 2 (layout): Adopt layout.json: the companion follows one tree designed from the skill. Each daily run's source plan, handoff and delivery claims, replay files, log and workspace gather in data/runs/<date>/; monthly ledgers move under data/sources/ and data/roster/; the salt becomes secrets/pseudonym-salt and the task credential map config/task-secrets.json; historical imports join data/legacy/; owner notes move to notes/; locks, the in-flight marker and task logs become machine-local.
+- Schema 3 (transform): Move X lane settings to sources.x and select the read provider.
 <!-- /generated:config-versions -->

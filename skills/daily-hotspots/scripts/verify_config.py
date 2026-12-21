@@ -42,7 +42,7 @@ SKILLS_DIR_ENV = "DAILY_HOTSPOTS_SKILLS_DIR"
 
 # MCP servers the source-wiring layer needs. Probed only with --check-mcp (a
 # subprocess to `claude mcp list`), OFF by default; the companion path check always runs.
-REQUIRED_MCPS = ("twitterapi", "brightdata")
+REQUIRED_MCPS = ("brightdata",)
 
 
 def skills_root():
@@ -168,7 +168,7 @@ def validate_yield_block(y):
 
 
 def validate_sources_block(sources, yield_block=None):
-    """Range/type gate for config/watchlist.json ``sources.twitterapi.min_faves_rostered``.
+    """Range/type gate for config/watchlist.json ``sources.x.min_faves_rostered``.
     Returns ``(ok, errors)``.
 
     A rostered pull exists to catch a founder's post BELOW the keyword search's own ``min_faves:500``
@@ -182,21 +182,21 @@ def validate_sources_block(sources, yield_block=None):
     errs = []
     if not isinstance(sources, dict):
         return True, errs
-    tw = sources.get("twitterapi")
+    tw = sources.get("x")
     if not isinstance(tw, dict) or "min_faves_rostered" not in tw:
         return True, errs
     v = tw.get("min_faves_rostered")
     if isinstance(v, bool) or not isinstance(v, (int, float)):
-        return False, ["sources.twitterapi.min_faves_rostered must be a number, got %r" % v]
+        return False, ["sources.x.min_faves_rostered must be a number, got %r" % v]
     cap = roster.KEYWORD_FAVES_FLOOR if roster is not None else 500
     if isinstance(yield_block, dict):
         pv = yield_block.get("pre_viral_faves_threshold")
         if not isinstance(pv, bool) and isinstance(pv, (int, float)) and 0 <= pv < cap:
             cap = int(pv)
     if v < 0:
-        errs.append("sources.twitterapi.min_faves_rostered=%r < 0 (runtime clamps to 0)" % v)
+        errs.append("sources.x.min_faves_rostered=%r < 0 (runtime clamps to 0)" % v)
     elif v > cap:
-        errs.append("sources.twitterapi.min_faves_rostered=%r > keyword floor %d (defeats the "
+        errs.append("sources.x.min_faves_rostered=%r > keyword floor %d (defeats the "
                     "pre-viral catch + routes around the anti-mass-prune clamp; runtime caps to %d)"
                     % (v, cap, cap))
     return (len(errs) == 0), errs

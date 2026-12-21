@@ -37,9 +37,9 @@ both together.
 ## Workflow (Three-Tier Funnel; Load One `reference/<shard>.md` per Step)
 
 1. **Tier-0 discovery (cheap, no skill calls)**, `reference/collect.md`.
-   Parallel MCP fan-out (mcp-hn `search_stories by_date`, product-hunt, twitterapi `search_tweets`,
+   Parallel MCP fan-out (mcp-hn `search_stories by_date`, product-hunt, `scripts/x_read.py search`,
    arxiv, github, reddit via arctic-shift; gdelt **in a subagent**, jq-sliced). **Plus the source-coverage lanes (§6):** the X KOL **roster loop**
-   (twitterapi `get_user_last_tweets` over the roster's enabled tier-1 handles, pre-viral floor) +
+   (`scripts/x_read.py timeline` over the roster's enabled tier-1 handles, pre-viral floor) +
    the **community lanes** (linux.do / v2ex / cn-feeds). Feed those RAW responses to
    `run.py --sources`, which tags each signal with its origin AND writes the **yield denominator**
    (`data/sources/pulls/YYYY-MM.jsonl`) the weekly pass replays in step 7. Normalize entities

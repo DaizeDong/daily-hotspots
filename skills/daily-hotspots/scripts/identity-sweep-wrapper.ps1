@@ -2,7 +2,7 @@
 daily-hotspots MONTHLY identity-sweep wrapper for the Windows Task Scheduler.
 
 The §9 drift/dead guardrail needs a get_user_info sweep over the rostered handles. identity_sweep.py
-is a pure REST caller (twitterapi.io, NO MCP, NO LLM) that produces the sweep and feeds it to
+is a pure REST caller (the configured X provider, NO MCP, NO LLM) that produces the sweep and feeds it to
 run.py --yield --user-info --write-review, so renamed / dead handles surface in
 the roster review, data/roster/review.md (report-only; a rename is a human edit, never auto-removed).
 
@@ -16,7 +16,7 @@ NativeCommandError (the exit code is the only truth). Verify success by the ARTI
 
 Env it sets for the run:
   DAILY_HOTSPOTS_CONFIG   (companion repo -> config/ and data/ live there)
-Env it needs: TWITTERAPI_IO_TOKEN, injected by the scheduled task's
+Env it needs: the selected provider token, injected by the scheduled task's
 `credvault exec --map <companion>/config/task-secrets.json` (see automation/tasks.json).
 Env it reads: DAILY_HOTSPOTS_PYTHON, DAILY_HOTSPOTS_RELAY, DAILY_HOTSPOTS_STREAM (see
 wrapper-common.ps1 for each default and why each is existence-checked).

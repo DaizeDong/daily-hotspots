@@ -84,3 +84,5 @@ npx skills add DaizeDong/daily-hotspots
 ## 许可
 
 MIT 许可，见 [LICENSE](LICENSE)。
+
+通过 `sources.x.provider` 选择官方 X API 或 Apify。启动器从凭据库注入所选服务的令牌。

@@ -53,7 +53,7 @@ _REQUIRED_KEYS = ("handle", "track", "tier", "enabled", "added_at", "provenance"
 _OPTIONAL_STR_KEYS = ("topic_filter", "notes")
 
 # Rostered handles pull with a LOW faves floor (§6: catch pre-viral). The knob lives in
-# config/watchlist.json sources.twitterapi.min_faves_rostered; absent -> 0 (roster identity IS the trust
+# config/watchlist.json sources.x.min_faves_rostered; absent -> 0 (roster identity IS the trust
 # signal, so no engagement floor is imposed on a trusted handle).
 DEFAULT_MIN_FAVES_ROSTERED = 0
 
@@ -64,7 +64,7 @@ DEFAULT_MIN_FAVES_ROSTERED = 0
 # lib._clamp_guardrails' floors) that another unclamped knob can never lift.
 KEYWORD_FAVES_FLOOR = 500
 
-# §6 recipe pins get_user_last_tweets(..., includeReplies=false); surface it so the emitted plan is
+# §6 recipe pins x_read.py timeline HANDLE --exclude-replies; surface it so the emitted plan is
 # fully self-describing for the collect loop.
 PULL_INCLUDE_REPLIES = False
 
@@ -74,7 +74,7 @@ PULL_INCLUDE_REPLIES = False
 def normalize_handle(handle: str) -> str:
     """Canonical handle form: strip surrounding whitespace and a single leading '@'.
 
-    Case is PRESERVED (twitterapi is case-insensitive on lookup but we keep the roster's display
+    Case is PRESERVED (X provider is case-insensitive on lookup but we keep the roster's display
     casing, e.g. DrJimFan). Uniqueness is compared case-insensitively, see validate_roster."""
     h = (handle or "").strip()
     if h.startswith("@"):
@@ -232,7 +232,7 @@ def _min_faves_rostered_cap(cfg: dict | None) -> int:
 
 def _min_faves_rostered(cfg: dict | None) -> int:
     """The LOW faves floor a rostered pull applies (§6: catch PRE-VIRAL posts a min_faves:500 keyword
-    search never sees). Read from ``sources.twitterapi.min_faves_rostered``; absent/garbled -> 0.
+    search never sees). Read from ``sources.x.min_faves_rostered``; absent/garbled -> 0.
 
     CLAMPED into ``[0, cap]`` (cap = _min_faves_rostered_cap). This is the collection-side twin of the
     §9 anti-mass-prune rails lib._clamp_guardrails / yield._clamp_yield_guardrails enforce: an UNBOUNDED
@@ -244,7 +244,7 @@ def _min_faves_rostered(cfg: dict | None) -> int:
     posts clear that floor still survives; a negative floor is nonsense -> 0; a non-numeric value ->
     default (no engagement floor on a trusted handle). Never raises."""
     try:
-        raw = cfg["sources"]["twitterapi"]["min_faves_rostered"]  # type: ignore[index]
+        raw = cfg["sources"]["x"]["min_faves_rostered"]  # type: ignore[index]
     except Exception:
         return DEFAULT_MIN_FAVES_ROSTERED
     if isinstance(raw, bool):
@@ -261,16 +261,16 @@ def _min_faves_rostered(cfg: dict | None) -> int:
 
 def _max_handles_per_run(cfg: dict | None) -> int | None:
     """Optional per-run pull CAP (cost / rate guardrail, §6): the max number of handles plan_pulls
-    emits in one run. Read from ``sources.twitterapi.max_handles_per_run``; absent / garbled /
+    emits in one run. Read from ``sources.x.max_handles_per_run``; absent / garbled /
     non-positive -> None (NO cap, byte-identical to the pre-cap default).
 
     The roster is seeded at ~15-30 handles but grows via §8 propose-add over months; every add is
-    human-gated, but nothing in the deterministic planner bounded the daily twitterapi fan-out, a
-    roster grown to a few hundred handles meant a few hundred get_user_last_tweets calls EVERY day
+    human-gated, but nothing in the deterministic planner bounded the daily X provider fan-out, a
+    roster grown to a few hundred handles meant a few hundred timeline calls EVERY day
     (rate-limit / cost blowup). A positive int N keeps the first N handles in roster order
     (deterministic, seeds first), giving the operator a hard ceiling without changing the default."""
     try:
-        raw = cfg["sources"]["twitterapi"]["max_handles_per_run"]  # type: ignore[index]
+        raw = cfg["sources"]["x"]["max_handles_per_run"]  # type: ignore[index]
     except Exception:
         return None
     if isinstance(raw, bool):
@@ -388,8 +388,7 @@ def plan_pulls(roster, cfg: dict | None = None, tier: int = 1,
         {"handle", "track", "tier", "topic_filter"(str|None), "min_faves"(int),
          "include_replies"(bool)}
 
-    The collect loop feeds each task to twitterapi ``get_user_last_tweets(userName=handle,
-    includeReplies=include_replies)`` and, when ``topic_filter`` is set, keeps only tweets matching
+    The collect loop feeds each task to X provider ``x_read.py timeline HANDLE --exclude-replies`` and, when ``topic_filter`` is set, keeps only tweets matching
     that query (honoring the filter). ``min_faves`` comes from config's ``min_faves_rostered`` (low,
     to catch pre-viral). Pure: no clock, no network, ``cfg`` is read but never mutated.
 
